@@ -9,6 +9,9 @@ Julia port of R prolfqua and prolfquapp. The R packages are the reference implem
 | Tests | `make test` (runs `Pkg.test()` in `Prolfqua/`, including Aqua.jl) |
 | Static analysis | `make jet` (JET.jl in a throwaway environment; must report no errors) |
 | R reference outputs | `make fixtures` (needs R with prolfqua installed) |
+| Interactive tests | `julia-repl` MCP: `activate` `~/.julia/environments/prolfqua-dev`, then `eval` `cd("<repo>/Prolfqua/test"); include("runtests.jl")`; `revise` after editing `src/` |
+
+Skill: `julia-package-development`. `make test` stays the gate before a commit.
 
 ## Conventions
 
