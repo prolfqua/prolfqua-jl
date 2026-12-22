@@ -66,7 +66,7 @@ function adjust_p_values(df::DataFrame; column::String = "p.value", group_by::St
                          newname::String = "FDR")
     df[!, newname] = fill(NaN, nrow(df))
     for g in groupby(df, group_by)
-        g[:, newname] = p_adjust_bh(to_nan.(g[!, column]))
+        g[:, newname] = p_adjust(to_nan.(g[!, column]))
     end
     df
 end

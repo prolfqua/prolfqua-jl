@@ -15,7 +15,10 @@ Implemented, with results matching R prolfqua 1.34.0:
 - `transform_lfqdata`: `robscale`, `log2`, `none`
 - `aggregate_lfqdata`: medpolish
 - `build_contrast_analysis` with method `lm`: per-feature weighted least squares, limma-moderated Wald contrasts
-- `squeeze_var`: limma's `squeezeVar` (no covariate, not robust)
+- `Prolfqua.Limma`: port of limma 3.68.5 with limma's function names in snake_case
+  - `lm_fit`, `make_contrasts`, `contrasts_fit`, `ebayes` (trend, robust), `treat`
+  - `top_table`, `top_treat`, `decide_tests`
+  - `voom`, `vooma`, `remove_batch_effect`, `squeeze_var`, `p_adjust`
 
 ## Example
 
@@ -31,9 +34,20 @@ analysis = build_contrast_analysis(proteins, "~ group_", ["A_vs_Ctrl" => "group_
 get_contrasts(analysis)
 ```
 
+Limma on a features × samples matrix:
+
+```julia
+using Prolfqua.Limma
+
+fit = lm_fit(y, design; coef_names = ["groupA", "groupB"], genes = protein_ids)
+cm = make_contrasts(["BvsA" => "groupB - groupA"], fit.coef_names)
+eb = ebayes(contrasts_fit(fit, cm); robust = true)
+top_table(eb; coef = "BvsA", number = Inf)
+```
+
 ## Tests
 
-`make test` runs the R-parity tests against the reference outputs in `Prolfqua/test/reference/fixtures`; `make fixtures` regenerates them from the installed R prolfqua.
+`make test` runs the R-parity tests against the reference outputs in `Prolfqua/test/reference/fixtures`; `make fixtures` regenerates them from the installed R prolfqua and limma.
 
 ## Licence
 

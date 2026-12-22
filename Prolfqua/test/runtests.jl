@@ -48,6 +48,8 @@ const RESULT_COLUMNS = ["estimate", "avg_abundance", "std.error.unmoderated", "d
     end
 end
 
+include("test_limma.jl")
+
 @testset "R parity: $name" for name in ["protein", "peptide", "two_factor"]
     case = CASES[name]
     lfq = LFQData(read_fixture(name * "_input"), config_of(case))

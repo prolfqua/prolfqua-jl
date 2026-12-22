@@ -9,15 +9,16 @@ module Prolfqua
 using DataFrames
 using Distributions: TDist, ccdf, quantile
 using LinearAlgebra
-using SpecialFunctions: digamma, trigamma, polygamma, loggamma
 using Statistics: mean, median
 import StatsModels
+
+include("limma/Limma.jl")
+using .Limma: contrast_names, eval_contrast_expression, p_adjust, squeeze_var
 
 include("utils.jl")
 include("config.jl")
 include("transform.jl")
 include("aggregate.jl")
-include("limma.jl")
 include("design.jl")
 include("lmfit.jl")
 include("contrasts.jl")

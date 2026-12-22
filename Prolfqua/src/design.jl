@@ -62,82 +62,15 @@ function group_linfct(design::LevelDesign, preds::Vector{String})
     (names = String.(names_all[keep]), linfct = rows_all[keep, :])
 end
 
-# Contrast expressions: + - * / and parentheses on group names (backtick-quoted when they contain `:`) and numbers.
-
-function tokenize_contrast(expr::AbstractString)
-    tokens = Any[]
-    s = collect(expr)
-    i = 1
-    while i <= length(s)
-        ch = s[i]
-        if isspace(ch)
-            i += 1
-        elseif ch in ('+', '-', '*', '/', '(', ')')
-            push!(tokens, ch)
-            i += 1
-        elseif ch == '`'
-            j = findnext(==('`'), s, i + 1)
-            j === nothing && throw(ArgumentError("unclosed backtick in contrast `$expr`"))
-            push!(tokens, (:name, String(s[i+1:j-1])))
-            i = j + 1
-        elseif isdigit(ch) || (ch == '.' && i < length(s) && isdigit(s[i+1]))
-            j = i
-            while j <= length(s) && (isdigit(s[j]) || s[j] == '.')
-                j += 1
-            end
-            push!(tokens, (:number, parse(Float64, String(s[i:j-1]))))
-            i = j
-        elseif isletter(ch) || ch == '.'
-            j = i
-            while j <= length(s) && (isletter(s[j]) || isdigit(s[j]) || s[j] in ('_', '.'))
-                j += 1
-            end
-            push!(tokens, (:name, String(s[i:j-1])))
-            i = j
-        else
-            throw(ArgumentError("contrasts use only + - * / and parentheses on group names, not `$ch` in `$expr`"))
-        end
-    end
-    tokens
-end
-
 """
 Value of contrast `expr` with group vectors `terms`: a vector, or a string naming the groups the model lacks.
 """
 function eval_contrast(expr::AbstractString, terms::Dict{String,Vector{Float64}})
-    tokens = tokenize_contrast(expr)
-    names = [t[2] for t in tokens if t isa Tuple && t[1] == :name]
+    names = contrast_names(expr)
     isempty(names) && throw(ArgumentError("contrast `$expr` must name at least one group"))
     unknown = setdiff(names, keys(terms))
     isempty(unknown) || return "not in the model: " * join(unknown, ", ")
-    pos = Ref(1)
-    peek() = pos[] <= length(tokens) ? tokens[pos[]] : nothing
-    next!() = (t = tokens[pos[]]; pos[] += 1; t)
-    function primary()
-        t = next!()
-        t == '(' && (v = sum_expr(); next!() == ')' || throw(ArgumentError("unbalanced parentheses in `$expr`")); return v)
-        t == '-' && return -primary()
-        t == '+' && return primary()
-        t[1] == :number && return t[2]
-        terms[t[2]]
-    end
-    function product()
-        v = primary()
-        while peek() in ('*', '/')
-            v = next!() == '*' ? v .* primary() : v ./ primary()
-        end
-        v
-    end
-    function sum_expr()
-        v = product()
-        while peek() in ('+', '-')
-            v = next!() == '+' ? v .+ product() : v .- product()
-        end
-        v
-    end
-    value = sum_expr()
-    pos[] <= length(tokens) && throw(ArgumentError("cannot parse contrast `$expr`"))
-    value
+    eval_contrast_expression(expr, terms)
 end
 
 """

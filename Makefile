@@ -7,9 +7,10 @@ test:
 # JET static analysis (undefined variables, missing methods) in a throwaway environment
 jet:
 	julia -e 'using Pkg; Pkg.activate(temp = true); Pkg.develop(path = "Prolfqua"); Pkg.add("JET"); \
-	  using JET, Prolfqua; r = JET.report_package(Prolfqua; target_modules = (Prolfqua,)); show(r); \
+	  using JET, Prolfqua; r = JET.report_package(Prolfqua; target_modules = (Prolfqua, Prolfqua.Limma)); show(r); \
 	  isempty(JET.get_reports(r)) || exit(1)'
 
-# regenerate the R reference outputs with the installed R prolfqua
+# regenerate the R reference outputs with the installed R prolfqua and limma
 fixtures:
 	cd Prolfqua && Rscript test/reference/generate_r_fixtures.R
+	cd Prolfqua && Rscript test/reference/generate_limma_fixtures.R
