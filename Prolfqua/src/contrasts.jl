@@ -105,7 +105,7 @@ function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95)
         g[:, "conf.high.moderated"] = g.estimate .+ q .* se
         g[:, "sigma.moderated"] = sqrt.(var_post)
     end
-    out = select(result, names(result)[1:findfirst(==("contrast"), names(result))],
+    out = select(result, names(result)[1:findfirst(==("contrast"), names(result))::Int],
                  "estimate", "avg_abundance",
                  "std.error" => "std.error.unmoderated", "df" => "df.unmoderated",
                  "std.error.moderated" => "std.error", "statistic.moderated" => "statistic",

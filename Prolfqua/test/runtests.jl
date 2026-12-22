@@ -1,5 +1,5 @@
 using Prolfqua
-using CSV, DataFrames, JSON, Test
+using Aqua, CSV, DataFrames, JSON, Test
 
 const FIXTURES = joinpath(@__DIR__, "reference", "fixtures")
 read_fixture(name) = CSV.read(joinpath(FIXTURES, name * ".csv"), DataFrame; stringtype = String)
@@ -78,6 +78,10 @@ end
                                          method = (name = "lm", weights = nothing))
     test_matches(get_contrasts(unweighted), read_fixture(name * "_lm_unweighted_contrasts"), [keys; "contrast"],
                  RESULT_COLUMNS)
+end
+
+@testset "Aqua" begin
+    Aqua.test_all(Prolfqua)
 end
 
 @testset "facade registry" begin

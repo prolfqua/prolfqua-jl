@@ -164,9 +164,10 @@ function fit_fdist_unequal_df1(x::Vector{Float64}, df1::Vector{Float64})
     d1x = d1 .* xpos
     pw = prior_weights === nothing ? ones(n) : prior_weights
     function minus_twice_loglik(par)
-        d2 = par / (1 - par)
-        d2s20 = d2 * exp(emean - logmdigamma(d2))
-        -2 * sum(pw .* (-(d1 .+ d2) .* log1p.(d1x ./ d2s20) .- d1 .* log(d2s20) .+ loggamma.(d1 .+ d2) .- loggamma(d2)))
+        half_df2 = par / (1 - par)
+        d2s20 = half_df2 * exp(emean - logmdigamma(half_df2))
+        -2 * sum(pw .* (-(d1 .+ half_df2) .* log1p.(d1x ./ d2s20) .- d1 .* log(d2s20) .+ loggamma.(d1 .+ half_df2) .-
+                        loggamma(half_df2)))
     end
     par = brent_fmin(minus_twice_loglik, 0.5, 0.9998)
     d2 = par / (1 - par)

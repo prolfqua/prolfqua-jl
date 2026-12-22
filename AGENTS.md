@@ -6,7 +6,8 @@ Julia port of R prolfqua and prolfquapp. The R packages are the reference implem
 
 | Task | Command |
 | --- | --- |
-| Tests | `make test` (runs `Pkg.test()` in `Prolfqua/`) |
+| Tests | `make test` (runs `Pkg.test()` in `Prolfqua/`, including Aqua.jl) |
+| Static analysis | `make jet` (JET.jl in a throwaway environment; must report no errors) |
 | R reference outputs | `make fixtures` (needs R with prolfqua installed) |
 
 ## Conventions
