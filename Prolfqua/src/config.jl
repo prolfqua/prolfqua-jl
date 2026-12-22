@@ -1,0 +1,61 @@
+# AnalysisConfiguration and LFQData -----
+
+"""
+    AnalysisConfiguration(; file_name, sample_name, factors, hierarchy, work_intensity, ...)
+
+Column roles of a long LFQ table, as R prolfqua's `AnalysisConfiguration`: `hierarchy` lists the feature keys from
+protein down (e.g. `["protein_Id", "peptide_Id"]`), `hierarchy_depth` how many of them identify the modelled
+feature, `factors` the explanatory columns, `work_intensity` the response column.
+"""
+Base.@kwdef mutable struct AnalysisConfiguration
+    file_name::String = "raw.file"
+    sample_name::String = "sampleName"
+    factors::Vector{String} = String[]
+    factor_depth::Int = length(factors)
+    hierarchy::Vector{String} = String[]
+    hierarchy_depth::Int = 1
+    work_intensity::String = "abundance"
+    nr_children::String = "nr_children"
+    is_response_transformed::Bool = false
+end
+
+Base.copy(c::AnalysisConfiguration) = AnalysisConfiguration(
+    c.file_name, c.sample_name, copy(c.factors), c.factor_depth, copy(c.hierarchy), c.hierarchy_depth,
+    c.work_intensity, c.nr_children, c.is_response_transformed,
+)
+
+"""
+    LFQData(data, config)
+
+A long LFQ table with its `AnalysisConfiguration`. The configured columns must exist.
+"""
+struct LFQData
+    data::DataFrame
+    config::AnalysisConfiguration
+    function LFQData(data::AbstractDataFrame, config::AnalysisConfiguration)
+        needed = unique(vcat(config.file_name, config.sample_name, config.factors, config.hierarchy,
+                             config.work_intensity))
+        absent = setdiff(needed, names(data))
+        isempty(absent) || throw(ArgumentError("LFQData: data lacks the configured columns $(join(absent, ", "))"))
+        new(DataFrame(data), config)
+    end
+end
+
+response(lfq::LFQData) = lfq.config.work_intensity
+hierarchy_keys(lfq::LFQData) = lfq.config.hierarchy
+relevant_hierarchy_keys(lfq::LFQData) = lfq.config.hierarchy[1:lfq.config.hierarchy_depth]
+factor_keys(lfq::LFQData) = lfq.config.factors
+relevant_factor_keys(lfq::LFQData) = lfq.config.factors[1:lfq.config.factor_depth]
+sample_name(lfq::LFQData) = lfq.config.sample_name
+file_name(lfq::LFQData) = lfq.config.file_name
+nr_children_col(lfq::LFQData) = lfq.config.nr_children
+data_long(lfq::LFQData) = lfq.data
+is_transformed(lfq::LFQData) = lfq.config.is_response_transformed
+
+function Base.show(io::IO, lfq::LFQData)
+    print(io, "LFQData: ", nrow(lfq.data), " rows, response `", response(lfq), "`, hierarchy ",
+          join(hierarchy_keys(lfq), " > "), ", factors ", join(factor_keys(lfq), ", "))
+end
+
+"Sorted sample names of `lfq`, R's `sort(unique(sample), method = \"radix\")`."
+samples(lfq::LFQData) = sort(unique(string.(lfq.data[!, sample_name(lfq)])))

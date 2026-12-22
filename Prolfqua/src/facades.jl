@@ -1,0 +1,81 @@
+# Facades: one modelling method each, registered by name (R prolfqua's FACADE_REGISTRY) -----
+
+"A modelling method of `build_contrast_analysis`; subtypes implement `fit_contrasts(facade, lfq, modelstr, contrasts)`."
+abstract type AbstractFacade end
+
+"""
+    LMFacade(weights)
+
+Per-feature linear model with moderated Wald contrasts (R prolfqua method `"lm"`). `weights` names the column of
+per-observation weights; `nothing` fits unweighted.
+"""
+struct LMFacade <: AbstractFacade
+    weights::Union{Nothing,String}
+end
+
+function fit_contrasts(f::LMFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
+    fitted = fit_features(lfq, modelstr, f.weights)
+    result = moderate_contrasts(wald_contrasts(fitted, contrasts))
+    result[!, "estimate_type"] .= "observed"
+    result
+end
+
+const FACADE_REGISTRY = Dict{String,NamedTuple}()
+
+"""
+    register_facade(name, constructor; params)
+
+Register a modelling method: `constructor(lfq; params...)` returns an `AbstractFacade`; `params` lists the method's
+parameters with their defaults (a function of the LFQData where the default depends on it).
+"""
+function register_facade(name::String, constructor; params::NamedTuple = NamedTuple())
+    FACADE_REGISTRY[name] = (constructor = constructor, params = params)
+    nothing
+end
+
+"Registered modelling methods with their parameters."
+list_facades() = Dict(name => entry.params for (name, entry) in FACADE_REGISTRY)
+
+register_facade("lm", (lfq; weights = nr_children_col(lfq)) -> LMFacade(weights);
+                params = (weights = "nr_children_col(lfqdata)",))
+
+"Result of `build_contrast_analysis`: the method, its input and the contrast table."
+struct ContrastAnalysis
+    method::String
+    facade::AbstractFacade
+    lfqdata::LFQData
+    modelstr::String
+    contrasts::Vector{Pair{String,String}}
+    contrast_table::DataFrame
+end
+
+"""
+    build_contrast_analysis(lfqdata, modelstr, contrasts; method = "lm")
+
+Fit `modelstr` (e.g. `"~ group_"`) per feature with a registered method and compute `contrasts`, pairs of name and
+expression on group names such as `"A_vs_Ctrl" => "group_A - group_Ctrl"`. `method` is a method name or a
+NamedTuple `(name = "lm", weights = nothing)` with parameters. Results: `get_contrasts(analysis)`.
+"""
+function build_contrast_analysis(lfqdata::LFQData, modelstr::AbstractString, contrasts;
+                                 method::Union{String,NamedTuple} = "lm")
+    spec = method isa String ? (name = method,) : method
+    haskey(spec, :name) || throw(ArgumentError("method needs a `name`"))
+    name = String(spec.name)
+    haskey(FACADE_REGISTRY, name) ||
+        throw(ArgumentError("unknown method \"$name\"; registered: $(join(sort(collect(keys(FACADE_REGISTRY))), ", "))"))
+    entry = FACADE_REGISTRY[name]
+    params = Base.structdiff(spec, NamedTuple{(:name,)})
+    unknown = setdiff(keys(params), keys(entry.params))
+    isempty(unknown) || throw(ArgumentError("method \"$name\" takes no parameter $(join(unknown, ", "))"))
+    contrast_pairs = Pair{String,String}[String(k) => String(v) for (k, v) in contrasts]
+    isempty(contrast_pairs) && throw(ArgumentError("contrasts must not be empty"))
+    facade = entry.constructor(lfqdata; params...)
+    table = fit_contrasts(facade, lfqdata, modelstr, contrast_pairs)
+    table = table[.!isnan.(table.estimate), :]
+    insertcols!(table, 1, "model_name" => fill(name, nrow(table)))
+    select!(table, "model_name", "estimate_type", Not(["model_name", "estimate_type"]))
+    ContrastAnalysis(name, facade, lfqdata, String(modelstr), contrast_pairs, table)
+end
+
+"Contrast table of an analysis; missing values as `missing`."
+get_contrasts(a::ContrastAnalysis) = mapcols(c -> eltype(c) <: AbstractFloat ? to_missing.(c) : c, a.contrast_table)

@@ -1,0 +1,33 @@
+"""
+    Prolfqua
+
+Julia port of the R package prolfqua: label-free quantification data, transformations, aggregation and
+differential-expression contrasts. Results reproduce R prolfqua's columns and numbers.
+"""
+module Prolfqua
+
+using DataFrames
+using Distributions: TDist, ccdf, quantile
+using LinearAlgebra
+using SpecialFunctions: digamma, trigamma, polygamma, loggamma
+using Statistics: mean, median
+import StatsModels
+
+include("utils.jl")
+include("config.jl")
+include("transform.jl")
+include("aggregate.jl")
+include("limma.jl")
+include("design.jl")
+include("lmfit.jl")
+include("contrasts.jl")
+include("facades.jl")
+
+export AnalysisConfiguration, LFQData
+export response, hierarchy_keys, relevant_hierarchy_keys, factor_keys, sample_name, file_name, nr_children_col
+export data_long, is_transformed
+export transform_lfqdata, aggregate_lfqdata
+export squeeze_var, adjust_p_values
+export build_contrast_analysis, get_contrasts, register_facade, list_facades
+
+end
