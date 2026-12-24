@@ -58,13 +58,14 @@ end
 
 Aggregate the children of each feature (e.g. peptides of a protein) to one value per sample with Tukey's median
 polish, as R prolfqua's `AggregateMedpolish`. The result has the response `medpolish` and the number of observed
-children per sample in `nr_children_<feature>`; every feature appears in every sample.
+children per sample in `nr_children_<feature>`; every feature appears in every sample that has observations.
 """
 function aggregate_lfqdata(lfq::LFQData; method::String = "medpolish", maxiter::Int = 10, eps::Float64 = 0.01)
     method == "medpolish" || throw(ArgumentError("aggregate_lfqdata: only method \"medpolish\" is implemented"))
     keys = relevant_hierarchy_keys(lfq)
     length(keys) < length(hierarchy_keys(lfq)) ||
         throw(ArgumentError("aggregate_lfqdata: hierarchy_depth must be below the number of hierarchy levels"))
+    assert_model_input(lfq)
     is_transformed(lfq) || @warn "medpolish works best with transformed intensities; use transform_lfqdata()."
     resp, sname, fname = response(lfq), sample_name(lfq), file_name(lfq)
     child = setdiff(hierarchy_keys(lfq), keys)
@@ -96,7 +97,7 @@ function aggregate_lfqdata(lfq::LFQData; method::String = "medpolish", maxiter::
     observed = dropmissing(data[!, unique(vcat(keys, fname, resp, nr_children_col(lfq)))], resp)
     counts = combine(groupby(observed, vcat(keys, fname)), nr_children_col(lfq) => (x -> sum(skipmissing(x))) => nr_col)
     result = innerjoin(result, counts; on = vcat(keys, fname))
-    result = complete_cases(result, keys, annotation)
+    result = complete_cases(result, keys, unique(result[!, names(annotation)]))
     select!(result, unique(vcat(fname, sname, lfq.config.factors, keys, "medpolish", nr_col)))
 
     config = copy(lfq.config)

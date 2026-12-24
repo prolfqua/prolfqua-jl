@@ -1,22 +1,6 @@
 # Design matrices and linear functions of contrasts -----
 #
-# A model string is the right-hand side of an R formula on categorical predictors, e.g. "~ group_" or
-# "~ Treatment * Background". Design matrices use treatment coding with the first sorted level as reference, as R.
-
-"The right-hand side of `modelstr` as a StatsModels term, response `.response` as placeholder."
-function parse_rhs(modelstr::AbstractString)
-    rhs = strip(modelstr)
-    startswith(rhs, "~") || throw(ArgumentError("modelstr must start with `~`, not `$modelstr`"))
-    formula = Core.eval(@__MODULE__, Meta.parse("StatsModels.@formula(var\".response\" " * rhs * ")"))
-    terms = formula.rhs
-    # R adds the intercept unless the formula removes it; StatsModels only does so inside a model context
-    terms = StatsModels.hasintercept(terms) || StatsModels.omitsintercept(terms) ? terms :
-            StatsModels.InterceptTerm{true}() + terms
-    StatsModels.MatrixTerm(terms)
-end
-
-"Predictor names of a right-hand side, in the order of the formula's main-effect terms."
-predictors(rhs) = unique(String[string(t.sym) for t in StatsModels.terms(rhs) if t isa StatsModels.Term])
+# Predictors are categorical. Design matrices use treatment coding with the first sorted level as reference, as R.
 
 "Design of a level set: the schema-applied terms and the levels of each predictor."
 struct LevelDesign
@@ -24,13 +8,24 @@ struct LevelDesign
     levels::Dict{String,Vector{String}}
 end
 
-"Design on the levels present in `annotation`; `nothing` when a predictor has fewer than two levels (R's lm fails)."
-function level_design(rhs, annotation::DataFrame, preds::Vector{String})
+model_term(names::Vector{String}) = length(names) == 1 ? StatsModels.term(Symbol(names[1])) :
+                                    StatsModels.InteractionTerm(Tuple(StatsModels.term(Symbol(n)) for n in names))
+
+"""
+Design on the levels present in `annotation`; `nothing` when a predictor has fewer than two levels (R's lm fails).
+The terms are applied for a statistical model, so a design without intercept gets one column per level, as in R.
+"""
+function level_design(formula::ModelFormula, annotation::DataFrame)
+    preds = predictors(formula)
     levels = Dict(p => sort(unique(annotation[!, p])) for p in preds)
     any(length(l) < 2 for l in values(levels)) && return nothing
     hints = Dict{Symbol,Any}(Symbol(p) => StatsModels.DummyCoding() for p in preds)
-    schema = StatsModels.schema(rhs, annotation, hints)
-    LevelDesign(StatsModels.apply_schema(rhs, schema), levels)
+    schema = StatsModels.schema(Tuple(StatsModels.term(Symbol(p)) for p in preds), annotation, hints)
+    rhs = (StatsModels.InterceptTerm{formula.intercept}(), model_term.(formula.terms)...)
+    # the constant stands for the response, which the design does not need
+    applied = StatsModels.apply_schema(StatsModels.FormulaTerm(StatsModels.ConstantTerm(0), rhs), schema,
+                                       StatsModels.StatisticalModel)
+    LevelDesign(applied.rhs, levels)
 end
 
 model_matrix(design::LevelDesign, data::DataFrame) = Float64.(StatsModels.modelcols(design.terms, data))

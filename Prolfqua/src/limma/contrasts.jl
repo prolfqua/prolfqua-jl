@@ -1,8 +1,8 @@
 # Contrasts: limma's makeContrasts, contrasts.fit and column subsetting of fits ([.MArrayLM), and the parser for
 # contrast expressions (+ - * / and parentheses over level names; names with other characters in backticks).
 
-"Tokens of a contrast expression: operators as `Char`, `(:name, String)` and `(:number, Float64)`."
-function tokenize_contrast(expr::AbstractString)
+"Tokens of a contrast expression: `operators` as `Char`, `(:name, String)` and `(:number, Float64)`."
+function tokenize_contrast(expr::AbstractString; operators::AbstractString = "+-*/()")
     tokens = Any[]
     s = collect(expr)
     i = 1
@@ -10,12 +10,12 @@ function tokenize_contrast(expr::AbstractString)
         ch = s[i]
         if isspace(ch)
             i += 1
-        elseif ch in ('+', '-', '*', '/', '(', ')')
+        elseif ch in operators
             push!(tokens, ch)
             i += 1
         elseif ch == '`'
             j = findnext(==('`'), s, i + 1)
-            j === nothing && throw(ArgumentError("unclosed backtick in contrast `$expr`"))
+            j === nothing && throw(ArgumentError("unclosed backtick in `$expr`"))
             push!(tokens, (:name, String(s[(i+1):(j-1)])))
             i = j + 1
         elseif isdigit(ch) || (ch == '.' && i < length(s) && isdigit(s[i+1]))
@@ -33,7 +33,7 @@ function tokenize_contrast(expr::AbstractString)
             push!(tokens, (:name, String(s[i:(j-1)])))
             i = j
         else
-            throw(ArgumentError("contrasts use only + - * / and parentheses on group names, not `$ch` in `$expr`"))
+            throw(ArgumentError("only $(join(operators, " ")) may stand between names, not `$ch` in `$expr`"))
         end
     end
     tokens

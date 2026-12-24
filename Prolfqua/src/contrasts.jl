@@ -58,17 +58,19 @@ function wald_contrasts(fitted, contrasts::Vector{Pair{String,String}}; confint:
 end
 
 """
-    adjust_p_values(df; column = "p.value", group_by = "contrast", newname = "FDR")
+    adjust_p_values(df; column = "p.value", group_by_col = "contrast", newname = "FDR")
 
-Benjamini-Hochberg adjustment of `column` within each group of `group_by`.
+A copy of `df` with the Benjamini-Hochberg adjustment of `column` within each group of `group_by_col`; missing p-values
+stay missing and do not count.
 """
-function adjust_p_values(df::DataFrame; column::String = "p.value", group_by::String = "contrast",
+function adjust_p_values(df::DataFrame; column::String = "p.value", group_by_col::String = "contrast",
                          newname::String = "FDR")
-    df[!, newname] = fill(NaN, nrow(df))
-    for g in groupby(df, group_by)
-        g[:, newname] = p_adjust(to_nan.(g[!, column]))
+    result = copy(df)
+    result[!, newname] = Vector{Union{Missing,Float64}}(missing, nrow(df))
+    for g in groupby(result, group_by_col)
+        g[:, newname] = to_missing.(p_adjust(to_nan.(g[!, column])))
     end
-    df
+    result
 end
 
 """

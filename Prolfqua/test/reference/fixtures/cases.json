@@ -54,5 +54,226 @@
       "at_2": "`TreatmentB:BackgroundX` - `TreatmentA:BackgroundX`",
       "interaction": "(`TreatmentB:BackgroundZ` - `TreatmentA:BackgroundZ`) - (`TreatmentB:BackgroundX` - `TreatmentA:BackgroundX`)"
     }
+  },
+  "no_intercept": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ 0 + group_",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_Ctrl": "group_B - group_Ctrl"
+    },
+    "input": "edge_input"
+  },
+  "minus_one_first": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ -1 + group_",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_Ctrl": "group_B - group_Ctrl"
+    },
+    "input": "edge_input"
+  },
+  "minus_one_last": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ group_ - 1",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_Ctrl": "group_B - group_Ctrl"
+    },
+    "input": "edge_input"
+  },
+  "dotted": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "my.group",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ my.group",
+    "contrasts": {
+      "A_vs_Ctrl": "my.groupA - my.groupCtrl"
+    },
+    "input": "dotted_input"
+  },
+  "two_additive": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": ["Treatment", "Background"],
+      "factor_depth": 2,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ Treatment + Background",
+    "contrasts": {
+      "main": "TreatmentB - TreatmentA"
+    },
+    "input": "edge_two_input"
+  },
+  "two_colon": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": ["Treatment", "Background"],
+      "factor_depth": 2,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ Treatment + Background + Treatment:Background",
+    "contrasts": {
+      "main": "TreatmentB - TreatmentA"
+    },
+    "input": "edge_two_input"
+  },
+  "two_colon_first": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": ["Treatment", "Background"],
+      "factor_depth": 2,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ Treatment:Background + Background + Treatment",
+    "contrasts": {
+      "main": "TreatmentB - TreatmentA"
+    },
+    "input": "edge_two_input"
+  },
+  "two_no_intercept": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": ["Treatment", "Background"],
+      "factor_depth": 2,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ 0 + Treatment * Background",
+    "contrasts": {
+      "main": "TreatmentB - TreatmentA"
+    },
+    "input": "edge_two_input"
+  },
+  "two_minus_term": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": ["Treatment", "Background"],
+      "factor_depth": 2,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ Treatment * Background - Treatment:Background",
+    "contrasts": {
+      "main": "TreatmentB - TreatmentA"
+    },
+    "input": "edge_two_input"
+  },
+  "two_parentheses": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": ["Treatment", "Background"],
+      "factor_depth": 2,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ (Treatment + Background) * Treatment",
+    "contrasts": {
+      "main": "TreatmentB - TreatmentA"
+    },
+    "input": "edge_two_input"
+  },
+  "weights": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ group_",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_Ctrl": "group_B - group_Ctrl"
+    },
+    "input": "weights_input"
+  },
+  "features": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ group_",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_Ctrl": "group_B - group_Ctrl"
+    },
+    "input": "features_input"
   }
 }

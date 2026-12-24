@@ -7,18 +7,21 @@ function with_response(lfq::LFQData, data::DataFrame, colname::String; transform
     LFQData(data, config)
 end
 
-"log2 of the response into `log2_<response>`; 0 means not detected and becomes missing, as in R prolfqua."
+"""
+log2 of the response into `log2_<response>`, as in R prolfqua: 0 means not detected and becomes missing; negative values
+become NaN, which models and aggregation reject.
+"""
 function log2_response(lfq::LFQData)
     data = copy(lfq.data)
-    values = to_nan.(data[!, response(lfq)])
-    any(v -> !isnan(v) && v < 0, values) && @warn "Log transform: negative values in `$(response(lfq))` become NaN."
-    values[values .== 0] .= NaN
+    values = data[!, response(lfq)]
+    negative = count(v -> !ismissing(v) && v < 0, values)
+    negative > 0 && @warn "Log transform: $negative negative values in `$(response(lfq))` become NaN."
     colname = "log2_" * response(lfq)
-    data[!, colname] = to_missing.([v < 0 ? NaN : log2(v) for v in values])
+    data[!, colname] = [ismissing(v) || v == 0 ? missing : v < 0 ? NaN : log2(v) for v in values]
     with_response(lfq, data, colname)
 end
 
-log2_unless_transformed(lfq::LFQData) = is_transformed(lfq) ? lfq : log2_response(lfq)
+log2_unless_transformed(lfq::LFQData) = is_transformed(lfq) ? copy(lfq) : log2_response(lfq)
 
 "Per-sample medians and MADs of the response, samples sorted by name (R's `.lfqdata_robscales`)."
 function robscales(lfq::LFQData)
@@ -52,7 +55,7 @@ function robscale(lfq::LFQData; colname::String = "transformedIntensity")
     end
     scaled = scaled .+ mean(values_of(scales.medians, scales.samples))
     data = copy(lfq.data)
-    data[!, colname] = to_missing.(scaled)
+    data[!, colname] = [ismissing(v) ? missing : s for (v, s) in zip(data[!, response(lfq)], scaled)]
     with_response(lfq, data, colname)
 end
 
@@ -62,11 +65,16 @@ values_of(d::Dict, keys) = [d[k] for k in keys]
     transform_lfqdata(lfq; method = "robscale")
 
 Transform the response: `"robscale"` (log2 unless transformed, then robust per-sample scaling), `"log2"` or `"none"`
-(log2 unless transformed). Returns a new LFQData whose response is the transformed column.
+(log2 unless transformed). Returns a new LFQData whose response is the transformed column. Data that are already
+transformed are not log-transformed again: `"log2"` warns and leaves them unchanged.
 """
 function transform_lfqdata(lfq::LFQData; method::String = "robscale")
     method == "robscale" && return robscale(log2_unless_transformed(lfq))
-    method == "log2" && return log2_response(lfq)
+    if method == "log2"
+        is_transformed(lfq) || return log2_response(lfq)
+        @warn "The data are already transformed; log2 is not applied again."
+        return copy(lfq)
+    end
     method == "none" && return log2_unless_transformed(lfq)
     throw(ArgumentError("transform_lfqdata: method must be \"robscale\", \"log2\" or \"none\", not \"$method\""))
 end

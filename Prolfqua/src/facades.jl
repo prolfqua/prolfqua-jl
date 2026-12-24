@@ -14,8 +14,18 @@ struct LMFacade <: AbstractFacade
 end
 
 function fit_contrasts(f::LMFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
-    fitted = fit_features(lfq, modelstr, f.weights)
-    result = moderate_contrasts(wald_contrasts(fitted, contrasts))
+    assert_model_input(lfq)
+    assert_aggregated(lfq)
+    formula = parse_formula(modelstr)
+    assert_formula_columns(lfq, formula)
+    assert_contrast_groups(lfq, contrasts)
+    annotation = sample_annotation(lfq, predictors(formula))
+    assert_full_rank_design(formula, annotation)
+    fitted = fit_features(lfq, formula, annotation, f.weights)
+    assert_estimable_fit(fitted.fits)
+    result = wald_contrasts(fitted, contrasts)
+    nrow(result) == 0 && throw(ArgumentError("the model `$modelstr` has none of the groups the contrasts name"))
+    result = moderate_contrasts(result)
     result[!, "estimate_type"] .= "observed"
     result
 end
@@ -69,6 +79,7 @@ function build_contrast_analysis(lfqdata::LFQData, modelstr::AbstractString, con
     isempty(unknown) || throw(ArgumentError("method \"$name\" takes no parameter $(join(unknown, ", "))"))
     contrast_pairs = Pair{String,String}[String(k) => String(v) for (k, v) in contrasts]
     isempty(contrast_pairs) && throw(ArgumentError("contrasts must not be empty"))
+    assert_log_scale(lfqdata)
     facade = entry.constructor(lfqdata; params...)
     table = fit_contrasts(facade, lfqdata, modelstr, contrast_pairs)
     table = table[.!isnan.(table.estimate), :]

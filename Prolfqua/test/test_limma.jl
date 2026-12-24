@@ -135,6 +135,31 @@ end
         @test agrees(as_matrix(nan(decide_tests(ebm))), read_limma_matrix("missing_decidetests")[1])
     end
 
+    @testset "more than 200 features, infinite prior df" begin
+        y_many, ids, _ = read_limma_matrix("y_many")
+        fit = contrasts_fit(lm_fit(y_many, design; genes = ids, coef_names = design_names), cm)
+        check_fit(ebayes(fit; trend = true), "many_ebayes_trend")
+        check_fit(ebayes(fit; trend = true, robust = true), "many_ebayes_trend_robust")
+        y_equal, ids, _ = read_limma_matrix("y_equal")
+        fit = contrasts_fit(lm_fit(y_equal, design; genes = ids, coef_names = design_names), cm)
+        eb = ebayes(fit)
+        @test eb.df_prior == Inf
+        check_fit(eb, "equal_ebayes")
+        check_fit(ebayes(fit; robust = true), "equal_ebayes_robust")
+    end
+
+    @testset "coefficients named like result columns" begin
+        eb = ebayes(lm_fit(y, design; genes, coef_names = ["F", "ID", "AveExpr"]))
+        tab = top_table(eb; number = 5)
+        @test names(tab) == ["ID", "F", "ID.1", "AveExpr", "AveExpr.1", "F.1", "P.Value", "adj.P.Val"]
+        r = read_limma("clash_toptable_f")
+        @test tab.ID == r.ID
+        @test agrees(as_matrix(tab[!, "F.1"]), as_matrix(r[!, "F.1"]))
+        rows = indexin(tab.ID, genes)
+        @test tab.F == eb.coefficients[rows, 1] && tab[!, "ID.1"] == eb.coefficients[rows, 2]
+        @test tab[!, "AveExpr.1"] == eb.Amean[rows]
+    end
+
     @testset "weights and designs" begin
         check_fit(ebayes(lm_fit(y, design; weights = obs_weights, genes, coef_names = design_names)),
                   "weights_ebayes")

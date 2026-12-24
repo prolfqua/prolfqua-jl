@@ -27,7 +27,8 @@ function test_matches(julia::DataFrame, r::DataFrame, keys, columns; rtol = 1e-8
     @test nrow(joined) == nrow(r)
     for c in columns
         agree = [same(a, b; rtol = rtol) for (a, b) in zip(joined[!, c], joined[!, c * "_r"])]
-        all(agree) || @info "column $c differs" first_rows = joined[findall(.!agree)[1:min(3, end)], [keys; c; c * "_r"]]
+        all(agree) ||
+            @info "column $c differs" first_rows = joined[findall(.!agree)[1:min(3, end)], [keys; c; c * "_r"]]
         @test all(agree)
     end
 end
@@ -81,6 +82,9 @@ include("test_limma.jl")
     test_matches(get_contrasts(unweighted), read_fixture(name * "_lm_unweighted_contrasts"), [keys; "contrast"],
                  RESULT_COLUMNS)
 end
+
+include("test_formula.jl")
+include("test_input_checks.jl")
 
 @testset "Aqua" begin
     Aqua.test_all(Prolfqua)

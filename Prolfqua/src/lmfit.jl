@@ -54,24 +54,26 @@ function estimable(linfct::Matrix{Float64}, fit::FeatureFit; tol::Float64 = 1e-7
     vec(sum(abs.(linfct * fit.null_space); dims = 2) .<= tol .* max.(1, vec(sum(abs.(linfct); dims = 2))))
 end
 
-"""
-    fit_features(lfq, modelstr, weights) -> (keys, fits, designs)
+"One row per sample of `lfq` with its predictor levels as strings."
+function sample_annotation(lfq::LFQData, preds::Vector{String})
+    annotation = unique(string.(lfq.data[!, vcat(sample_name(lfq), preds)]))
+    allunique(annotation[!, sample_name(lfq)]) ||
+        throw(ArgumentError("each sample must have one value of each predictor"))
+    annotation
+end
 
-One least-squares fit per feature of `lfq` on the samples it is observed in. Features observed in one level of a
-predictor cannot be fitted and get `nothing`, as R's lm fails on them.
 """
-function fit_features(lfq::LFQData, modelstr::AbstractString, weights::Union{Nothing,String})
-    rhs = parse_rhs(modelstr)
-    preds = predictors(rhs)
+    fit_features(lfq, formula, annotation, weights) -> (keys, fits, designs, predictors)
+
+One least-squares fit per feature of `lfq` on the samples it is observed in; a missing weight leaves the observation
+out. Features observed in one level of a predictor and features with a negative weight cannot be fitted and get
+`nothing`, as R's lm fails on them.
+"""
+function fit_features(lfq::LFQData, formula::ModelFormula, annotation::DataFrame, weights::Union{Nothing,String})
+    preds = predictors(formula)
     keys = relevant_hierarchy_keys(lfq)
     sname = sample_name(lfq)
     data = lfq.data
-    annotation = unique(DataFrame(data[!, vcat(sname, preds)]))
-    for c in names(annotation)
-        annotation[!, c] = string.(annotation[!, c])
-    end
-    nrow(annotation) == length(unique(annotation[!, sname])) ||
-        throw(ArgumentError("each sample must have one value of each predictor"))
     sample_index = Dict(s => i for (i, s) in enumerate(annotation[!, sname]))
 
     feature_ids = unite_keys(data, keys)
@@ -94,14 +96,16 @@ function fit_features(lfq::LFQData, modelstr::AbstractString, weights::Union{Not
 
     designs = Dict{String,Any}()
     fits = Vector{Union{Nothing,Tuple{FeatureFit,String}}}(nothing, length(feature_levels))
+    negative = Int[]
     for i in eachindex(feature_levels)
-        observed = .!isnan.(Y[i, :])
+        observed = .!isnan.(Y[i, :]) .& .!isnan.(W[i, :])
         any(observed) || continue
+        any(<(0), W[i, observed]) && (push!(negative, i); continue)
         seen = Dict(p => Set(annotation[observed, p]) for p in preds)
         key = join([join(sort(collect(seen[p])), "\r") for p in preds], "|")
         design = get!(designs, key) do
             within = [all(annotation[s, p] in seen[p] for p in preds) for s in 1:nrow(annotation)]
-            d = level_design(rhs, annotation[within, :], preds)
+            d = level_design(formula, annotation[within, :])
             d === nothing ? nothing : (design = d, X = model_matrix(d, annotation[within, :]), samples = findall(within))
         end
         design === nothing && continue
@@ -109,5 +113,7 @@ function fit_features(lfq::LFQData, modelstr::AbstractString, weights::Union{Not
         columns = design.samples[rows]
         fits[i] = (wls_fit(design.X[rows, :], Y[i, columns], W[i, columns]), key)
     end
+    isempty(negative) || @warn "$(length(negative)) features with a negative weight cannot be fitted, e.g. " *
+                               examples(replace.(feature_levels[negative], "\r" => "~"))
     (keys = feature_keys, fits = fits, designs = designs, predictors = preds)
 end

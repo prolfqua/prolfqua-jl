@@ -27,7 +27,8 @@ Base.copy(c::AnalysisConfiguration) = AnalysisConfiguration(
 """
     LFQData(data, config)
 
-A long LFQ table with its `AnalysisConfiguration`. The configured columns must exist.
+A long LFQ table with its `AnalysisConfiguration`. The configured columns must exist, with one row per file and
+hierarchy key. Data and configuration are copied, so later changes to them do not reach the LFQData.
 """
 struct LFQData
     data::DataFrame
@@ -37,9 +38,13 @@ struct LFQData
                              config.work_intensity))
         absent = setdiff(needed, names(data))
         isempty(absent) || throw(ArgumentError("LFQData: data lacks the configured columns $(join(absent, ", "))"))
-        new(DataFrame(data), config)
+        table = DataFrame(data)
+        assert_unique_keys(table, unique(vcat(config.file_name, config.hierarchy)))
+        new(table, copy(config))
     end
 end
+
+Base.copy(lfq::LFQData) = LFQData(lfq.data, lfq.config)
 
 response(lfq::LFQData) = lfq.config.work_intensity
 hierarchy_keys(lfq::LFQData) = lfq.config.hierarchy
@@ -49,7 +54,8 @@ relevant_factor_keys(lfq::LFQData) = lfq.config.factors[1:lfq.config.factor_dept
 sample_name(lfq::LFQData) = lfq.config.sample_name
 file_name(lfq::LFQData) = lfq.config.file_name
 nr_children_col(lfq::LFQData) = lfq.config.nr_children
-data_long(lfq::LFQData) = lfq.data
+"The long table, as a copy."
+data_long(lfq::LFQData) = copy(lfq.data)
 is_transformed(lfq::LFQData) = lfq.config.is_response_transformed
 
 function Base.show(io::IO, lfq::LFQData)

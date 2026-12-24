@@ -1,6 +1,20 @@
 # Result tables: limma's topTable (.topTableT for one coefficient, .topTableF for several), topTreat and
 # decideTests (methods "separate" and "global").
 
+"R's `make.unique`: a repeated name gets the suffix `.1`, `.2`, ..."
+function unique_names(names::Vector{String})
+    out = String[]
+    for name in names
+        candidate, k = name, 0
+        while candidate in out || (k > 0 && candidate in names)
+            k += 1
+            candidate = "$name.$k"
+        end
+        push!(out, candidate)
+    end
+    out
+end
+
 to_missing_column(v::AbstractVector{Float64}) = any(isnan, v) ? [isnan(x) ? missing : x for x in v] : v
 
 """
@@ -9,7 +23,8 @@ to_missing_column(v::AbstractVector{Float64}) = any(isnan, v) ? [isnan(x) ? miss
 
 limma's `topTable`: the top features for one coefficient (columns ID, logFC, CI.L, CI.R, AveExpr, t, P.Value,
 adj.P.Val, B) or, for several coefficients, by moderated F (ID, one column per coefficient, AveExpr, F, P.Value,
-adj.P.Val). `coef` takes names or positions; `number = Inf` returns all features; `confint` is `true` (95%) or a level.
+adj.P.Val; repeated names get the suffix `.1`). `coef` takes names or positions; `number = Inf` returns all features;
+`confint` is `true` (95%) or a level.
 """
 function top_table(fit::MArrayLM; coef = nothing, number::Real = 10, adjust_method::AbstractString = "BH",
                    sort_by::AbstractString = "B", resort_by = nothing, p_value::Real = 1, fc = nothing,
@@ -130,14 +145,11 @@ function top_table_f(fit::MArrayLM; number::Real, adjust_method::AbstractString,
     number = Int(min(number, size(M, 1)))
     number < 1 && return DataFrame()
     o = sort_by == "F" ? r_order(Fp)[1:number] : collect(1:number)
-    tab = DataFrame(ID = genes[o])
-    for (j, name) in enumerate(fit.coef_names)
-        tab[!, name] = M[o, j]
-    end
-    A === nothing || (tab[!, "AveExpr"] = A[o])
-    tab[!, "F"] = F[o]
-    tab[!, "P.Value"] = Fp[o]
-    tab[!, "adj.P.Val"] = adjP[o]
+    columns = Pair{String,AbstractVector}["ID" => genes[o]]
+    append!(columns, [name => M[o, j] for (j, name) in enumerate(fit.coef_names)])
+    A === nothing || push!(columns, "AveExpr" => A[o])
+    push!(columns, "F" => F[o], "P.Value" => Fp[o], "adj.P.Val" => adjP[o])
+    tab = DataFrame(unique_names(first.(columns)) .=> last.(columns))
     for c in names(tab)[2:end]
         tab[!, c] = to_missing_column(tab[!, c])
     end

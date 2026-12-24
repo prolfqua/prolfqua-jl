@@ -15,8 +15,8 @@ fit_fields <- c(
   "coefficients", "stdev.unscaled", "sigma", "df.residual", "Amean", "cov.coefficients", "df.prior", "s2.prior",
   "var.prior", "s2.post", "t", "df.total", "p.value", "lods", "F", "F.p.value", "E", "weights"
 )
-dump_fit <- function(fit, name) {
-  parts <- lapply(fit_fields, function(f) {
+dump_fit <- function(fit, name, fields = fit_fields) {
+  parts <- lapply(fields, function(f) {
     x <- fit[[f]]
     if (is.null(x)) return(NULL)
     x <- as.matrix(x)
@@ -105,6 +105,32 @@ write_fixture(with_id(topTable(ebm, coef = 1, number = Inf, confint = 0.9)), "mi
 write_fixture(with_id(topTable(ebm, number = Inf)), "missing_toptable_f")
 write_fixture(with_id(as_plain(decideTests(ebm))), "missing_decidetests")
 
+# 400 genes with unequal df and a trend: more than 200 points, so weightedLowess interpolates between seed points
+moderation_fields <- c(
+  "df.prior", "s2.prior", "var.prior", "s2.post", "t", "df.total", "p.value", "lods", "F", "F.p.value"
+)
+set.seed(31)
+many <- 400
+mu_many <- rnorm(many, 8, 1.5)
+sd_many <- sqrt(0.05 * 4 / rchisq(many, df = 4) * exp(-0.3 * (mu_many - 8)))
+y_many <- round(mu_many + matrix(rnorm(many * 9), many) * sd_many, 5)
+y_many[sample(length(y_many), 500)] <- NA
+y_many[rowSums(!is.na(y_many)) == 0, 1] <- 8
+dimnames(y_many) <- list(sprintf("m%03d", seq_len(many)), colnames(y))
+write_fixture(with_id(y_many), "y_many")
+fit_many <- suppressWarnings(contrasts.fit(lmFit(y_many, design), cm))
+dump_fit(eBayes(fit_many, trend = TRUE), "many_ebayes_trend", moderation_fields)
+dump_fit(eBayes(fit_many, trend = TRUE, robust = TRUE), "many_ebayes_trend_robust", moderation_fields)
+
+# One true variance for all genes: the prior df is infinite
+set.seed(32)
+y_equal <- round(matrix(rnorm(100 * 9, 8, 0.4), 100, dimnames = list(sprintf("e%03d", 1:100), colnames(y))), 5)
+write_fixture(with_id(y_equal), "y_equal")
+eb_equal <- eBayes(contrasts.fit(lmFit(y_equal, design), cm))
+stopifnot(is.infinite(eb_equal$df.prior))
+dump_fit(eb_equal, "equal_ebayes", moderation_fields)
+dump_fit(eBayes(contrasts.fit(lmFit(y_equal, design), cm), robust = TRUE), "equal_ebayes_robust", moderation_fields)
+
 # Weights: observation weights (genewise) and array weights (one weighted QR)
 dump_fit(eBayes(lmFit(y, design, weights = weights)), "weights_ebayes")
 dump_fit(eBayes(lmFit(y, design, weights = array_weights)), "arrayweights_ebayes")
@@ -136,6 +162,10 @@ dump_fit(eBayes(lmFit(v, design2)), "voom_ebayes")
 va <- vooma(y, design)
 dump_fit(va, "vooma")
 dump_fit(eBayes(lmFit(va, design)), "vooma_ebayes")
+
+# Coefficients named like a column of the F-table
+clash <- lmFit(y, cbind(F = design[, 1], AveExpr = design[, 2], other = design[, 3]))
+write_fixture(with_id(topTable(eBayes(clash), number = 5)), "clash_toptable_f")
 
 # removeBatchEffect
 write_fixture(with_id(removeBatchEffect(y, batch = batch, covariates = covariate, design = design)),

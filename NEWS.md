@@ -7,4 +7,12 @@
 - `Prolfqua.Limma` ports limma 3.68.5: `lm_fit`, `make_contrasts`, `contrasts_fit`, `ebayes` (with `trend`, `robust` and `legacy`), `treat`, `top_table`, `top_treat`, `decide_tests` (`separate`, `global`), `voom`, `vooma`, `remove_batch_effect`, `squeeze_var` (with covariate and `robust`) and `p_adjust`
 - `Prolfqua.Limma` matches R limma 3.68.5 to a relative 1e-8 (most values to 1e-12) on complete data, missing values, observation and array weights, a design with intercept, a rank-deficient design, and counts (voom)
 - Not ported from limma: blocks and `duplicateCorrelation`, `arrayWeights`, `voomaLmFit`, robust `lmFit`, `decideTests` methods `hierarchical` and `nestedF`, gene-set tests, plots
-- Results match R prolfqua 1.34.0 on three simulated datasets (protein, peptide with aggregation, two-factor with interaction)
+- Model formulas follow R: `+`, `-`, `*`, `:`, parentheses, `0 +` or `- 1` for no intercept, column names with dots; the string is parsed, never run as code
+- Input that R prolfqua rejects raises an `ArgumentError` instead of returning numbers: duplicate keys, missing keys, Inf or NaN responses, a response not on the log scale, peptide-level data in `lm`, unknown, empty or cancelling contrast groups, collinear designs, and data in which no feature can be fitted
+- `transform_lfqdata(method = "log2")` warns and leaves data unchanged that are already transformed
+- A missing weight leaves out that observation; a negative weight fails only that feature, with a warning
+- `LFQData` copies its data and configuration, `data_long()` returns a copy, and `adjust_p_values()` returns a new table (argument `group_by_col`, as in R)
+- `aggregate_lfqdata()` leaves out samples without observations
+- `top_table()` keeps coefficients named like a result column (`F` and `F.1`)
+- Works on Julia 1.12 and 1.13
+- Results match R prolfqua on simulated data (protein, peptide with aggregation, two-factor with interaction, and edge cases of weights, formulas and missing groups); the R versions are in `Prolfqua/test/reference/fixtures/sessionInfo.txt`

@@ -77,7 +77,135 @@ cases$two_factor <- run_case(
     c("main_1", "at_2", "interaction")
   )
 )
+# Edge cases R accepts: one lm analysis of `data` as given, no transformation
+run_edge <- function(name, data, config, modelstr, contrasts, input = paste0(name, "_input")) {
+  write_fixture(data, input)
+  lfq <- LFQData$new(data, config)
+  fa <- suppressWarnings(build_contrast_analysis(lfq, modelstr, contrasts, method = "lm"))
+  write_fixture(fa$get_contrasts(), paste0(name, "_lm_contrasts"))
+  list(config = config_json(config), modelstr = modelstr, contrasts = as.list(contrasts), input = input)
+}
+with_factors <- function(config, factors) {
+  config <- config$clone(deep = TRUE)
+  config$factors <- stats::setNames(as.list(factors), factors)
+  config
+}
+
+edge <- sim_lfq_data(level = "protein", n_proteins = 40, weight_missing = 0.2, seed = 5)
+base <- as.data.frame(edge$data)
+base$other <- ifelse(base$group_ == "A", "u", "v")
+base$single <- "s"
+groups <- c(A_vs_Ctrl = "group_A - group_Ctrl", B_vs_Ctrl = "group_B - group_Ctrl")
+no_intercept <- c(no_intercept = "~ 0 + group_", minus_one_first = "~ -1 + group_", minus_one_last = "~ group_ - 1")
+for (name in names(no_intercept)) {
+  cases[[name]] <- run_edge(name, base, edge$config, no_intercept[[name]], groups, input = "edge_input")
+}
+dotted <- base
+names(dotted)[names(dotted) == "group_"] <- "my.group"
+cases$dotted <- run_edge("dotted", dotted, with_factors(edge$config, "my.group"), "~ my.group",
+                         c(A_vs_Ctrl = "my.groupA - my.groupCtrl"))
+
+edge_two <- sim_lfq_data(level = "protein", design = "two_factor", n_proteins = 30, weight_missing = 0.2, seed = 7)
+main <- c(main = "TreatmentB - TreatmentA")
+two_formulas <- c(
+  two_additive = "~ Treatment + Background",
+  two_colon = "~ Treatment + Background + Treatment:Background",
+  two_colon_first = "~ Treatment:Background + Background + Treatment",
+  two_no_intercept = "~ 0 + Treatment * Background",
+  two_minus_term = "~ Treatment * Background - Treatment:Background",
+  two_parentheses = "~ (Treatment + Background) * Treatment"
+)
+for (name in names(two_formulas)) {
+  cases[[name]] <- run_edge(name, edge_two$data, edge_two$config, two_formulas[[name]], main, input = "edge_two_input")
+}
+
+observed <- which(!is.na(base$abundance))
+proteins <- unique(base$protein_Id)
+of_protein <- function(i) which(base$protein_Id == proteins[i] & !is.na(base$abundance))
+weights <- base
+weights$nrPeptides[of_protein(2)[1]] <- NA # missing: that cell is left out
+weights$nrPeptides[of_protein(3)[1:2]] <- 0
+weights$nrPeptides[of_protein(5)[1]] <- -1 # negative: the fit of this protein fails
+cases$weights <- run_edge("weights", weights, edge$config, "~ group_", groups)
+features <- base
+features$abundance[of_protein(3)] <- 7 # zero residual variance
+features$abundance[features$protein_Id %in% proteins[4:7] & features$group_ == "B"] <- NA
+cases$features <- run_edge("features", features, edge$config, "~ group_", groups)
+
+# Raw intensities with zeros through log2; aggregation with a sample without observations, then robscale
+raw <- base
+raw$abundance <- round(2^raw$abundance, 2)
+raw$abundance[observed[c(3, 50, 120)]] <- 0
+raw_config <- edge$config$clone(deep = TRUE)
+raw_config$is_response_transformed <- FALSE
+write_fixture(raw, "raw_input")
+raw_log2 <- transform_lfqdata(LFQData$new(raw, raw_config), "log2")
+write_fixture(raw_log2$data_long(), "raw_log2")
+write_fixture(transform_lfqdata(LFQData$new(raw, raw_config), "robscale")$data_long(), "raw_robscale")
+
+peptides <- sim_lfq_data(level = "peptide", n_proteins = 20, weight_missing = 0.2, seed = 6)
+empty <- as.data.frame(peptides$data)
+empty$abundance[empty$sampleName == empty$sampleName[1]] <- NA
+write_fixture(empty, "empty_sample_input")
+aggregated <- LFQData$new(empty, peptides$config)$get_aggregator("medpolish")$aggregate()
+write_fixture(aggregated$data_long(), "empty_sample_medpolish")
+write_fixture(transform_lfqdata(aggregated, "robscale")$data_long(), "empty_sample_robscale")
+
 writeLines(toJSON(cases, auto_unbox = TRUE, pretty = TRUE), file.path(out, "cases.json"))
+
+# Input R rejects: the Julia port must stop on every row of rejected.csv
+fit <- function(data = base, modelstr = "~ group_", contrasts = groups, config = edge$config) {
+  build_contrast_analysis(LFQData$new(data, config), modelstr, contrasts, method = "lm")$get_contrasts()
+}
+changed <- function(column, rows, value, data = base) {
+  data[[column]][rows] <- value
+  data
+}
+formulas <- c(
+  "~ group_ + sqrt(2)", "~ nope", "group_", "abundance ~ group_", "~ group_); print(\"run\"); (1", "~ group_ +",
+  "~ group_ + other", "~ single", "~ other / group_"
+)
+expressions <- c("group_a - group_Ctrl", "foo - group_Ctrl", "group_A - group_A", "group_A -")
+replicate_nr <- ave(seq_len(nrow(base)), base$protein_Id, base$group_, FUN = seq_along)
+data_cases <- list(
+  duplicate_row = function() fit(rbind(base, base[observed[1], ])),
+  missing_key = function() fit(changed("protein_Id", observed[1], NA)),
+  missing_factor = function() fit(changed("group_", observed[1], NA)),
+  infinite_response = function() fit(changed("abundance", observed[1], Inf)),
+  nan_response = function() fit(changed("abundance", observed[1], NaN)),
+  not_transformed = function() fit(config = raw_config),
+  negative_intensity = function() {
+    negative <- LFQData$new(changed("abundance", observed[1], -1, raw), raw_config)
+    lfq <- suppressWarnings(transform_lfqdata(negative, "log2"))
+    build_contrast_analysis(lfq, "~ group_", groups, method = "lm")
+  },
+  not_aggregated = function() fit(as.data.frame(peptides$data), config = peptides$config),
+  group_without_data = function() fit(changed("abundance", base$group_ == "B", NA)),
+  no_residual_df = function() fit(changed("abundance", replicate_nr > 1, NA)),
+  zero_rows = function() fit(base[0, ])
+)
+message_of <- function(case, run) {
+  tryCatch(
+    {
+      suppressWarnings(run())
+      stop("fixture error: R accepts case `", case, "`", call. = FALSE)
+    },
+    error = function(e) {
+      text <- gsub("\\s+", " ", conditionMessage(e))
+      if (startsWith(text, "fixture error")) stop(text, call. = FALSE)
+      substr(text, 1, 200)
+    }
+  )
+}
+rejected <- rbind(
+  data.frame(kind = "formula", case = formulas,
+             r_message = vapply(formulas, function(m) message_of(m, function() fit(modelstr = m)), "")),
+  data.frame(kind = "contrast", case = expressions,
+             r_message = vapply(expressions, function(k) message_of(k, function() fit(contrasts = c(x = k))), "")),
+  data.frame(kind = "data", case = names(data_cases),
+             r_message = vapply(names(data_cases), function(n) message_of(n, data_cases[[n]]), ""))
+)
+write_fixture(rejected, "rejected")
 
 # limma squeezeVar: equal df (legacy fitFDist) and unequal df (fitFDistUnequalDF1)
 set.seed(7)

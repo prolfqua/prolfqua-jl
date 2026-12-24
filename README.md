@@ -9,12 +9,12 @@ Packages in this repository:
 
 ## Status
 
-Implemented, with results matching R prolfqua 1.34.0:
+Implemented, with results matching R prolfqua (versions in [sessionInfo.txt](Prolfqua/test/reference/fixtures/sessionInfo.txt)):
 
 - `AnalysisConfiguration`, `LFQData`
 - `transform_lfqdata`: `robscale`, `log2`, `none`
 - `aggregate_lfqdata`: medpolish
-- `build_contrast_analysis` with method `lm`: per-feature weighted least squares, limma-moderated Wald contrasts
+- `build_contrast_analysis` with method `lm`: per-feature weighted least squares, limma-moderated Wald contrasts; formulas in R's syntax, invalid input rejected as in R
 - `Prolfqua.Limma`: port of limma 3.68.5 with limma's function names in snake_case
   - `lm_fit`, `make_contrasts`, `contrasts_fit`, `ebayes` (trend, robust), `treat`
   - `top_table`, `top_treat`, `decide_tests`
