@@ -5,7 +5,8 @@
 
 Column roles of a long LFQ table, as R prolfqua's `AnalysisConfiguration`: `hierarchy` lists the feature keys from
 protein down (e.g. `["protein_Id", "peptide_Id"]`), `hierarchy_depth` how many of them identify the modelled
-feature, `factors` the explanatory columns, `work_intensity` the response column.
+feature, `factors` the explanatory columns, `work_intensity` the response column, `opt_se` a column with the standard
+errors of the response (from the limpa aggregation).
 """
 Base.@kwdef mutable struct AnalysisConfiguration
     file_name::String = "raw.file"
@@ -17,11 +18,12 @@ Base.@kwdef mutable struct AnalysisConfiguration
     work_intensity::String = "abundance"
     nr_children::String = "nr_children"
     is_response_transformed::Bool = false
+    opt_se::Union{Nothing,String} = nothing
 end
 
 Base.copy(c::AnalysisConfiguration) = AnalysisConfiguration(
     c.file_name, c.sample_name, copy(c.factors), c.factor_depth, copy(c.hierarchy), c.hierarchy_depth,
-    c.work_intensity, c.nr_children, c.is_response_transformed,
+    c.work_intensity, c.nr_children, c.is_response_transformed, c.opt_se,
 )
 
 """
@@ -35,7 +37,7 @@ struct LFQData
     config::AnalysisConfiguration
     function LFQData(data::AbstractDataFrame, config::AnalysisConfiguration)
         needed = unique(vcat(config.file_name, config.sample_name, config.factors, config.hierarchy,
-                             config.work_intensity))
+                             config.work_intensity, something(config.opt_se, String[])))
         absent = setdiff(needed, names(data))
         isempty(absent) || throw(ArgumentError("LFQData: data lacks the configured columns $(join(absent, ", "))"))
         table = DataFrame(data)

@@ -275,5 +275,63 @@
       "B_vs_Ctrl": "group_B - group_Ctrl"
     },
     "input": "features_input"
+  },
+  "zero_and_absent": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ group_",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_Ctrl": "group_B - group_Ctrl"
+    },
+    "input": "zero_and_absent_input"
+  },
+  "one_replicate": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "abundance",
+      "nr_children": "nrPeptides",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ group_",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_Ctrl": "group_B - group_Ctrl"
+    },
+    "input": "one_replicate_input"
+  },
+  "limpa_proteins": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": "protein_Id",
+      "hierarchy_depth": 1,
+      "work_intensity": "limpa",
+      "nr_children": "nr_children_protein_Id",
+      "is_response_transformed": true,
+      "opt_se": "limpa_se"
+    },
+    "modelstr": "~ group_",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_A": "group_B - group_A"
+    },
+    "input": "limpa_proteins"
   }
 }

@@ -170,7 +170,8 @@ function fit_fdist_robustly(x::AbstractVector{<:Real}, df1; covariate = nothing,
         df1max = maximum(df1)
         i = df1 .< (df1max - 1e-14)
         if any(i)
-            s = covariate === nothing ? nonrobust.scale : nonrobust.scale[i]
+            prior_scale = nonrobust.scale
+            s = prior_scale isa Vector{Float64} ? prior_scale[i] : prior_scale
             f = x[i] ./ s
             df2 = nonrobust.df2
             pupper = pf_upper_log.(f, df1[i], df2)

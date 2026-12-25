@@ -43,6 +43,11 @@ assert_aggregated(lfq::LFQData) = relevant_hierarchy_keys(lfq) == hierarchy_keys
     throw(ArgumentError("the model needs aggregated data: the hierarchy goes down to `$(last(hierarchy_keys(lfq)))`, " *
                         "but `$(join(relevant_hierarchy_keys(lfq), "~"))` is modelled. Use aggregate_lfqdata() first."))
 
+"There is a hierarchy level below the modelled feature (R's `.check_aggregatable`)."
+assert_aggregatable(lfq::LFQData) = length(relevant_hierarchy_keys(lfq)) < length(hierarchy_keys(lfq)) ||
+    throw(ArgumentError("lfqdata needs a hierarchy level below `$(join(relevant_hierarchy_keys(lfq), "~"))` to aggregate " *
+                        "from; hierarchy_depth must be below the number of hierarchy levels"))
+
 "The formula names columns of the data (R's `.as_model_rhs`)."
 function assert_formula_columns(lfq::LFQData, formula::ModelFormula)
     unknown = setdiff(predictors(formula), names(lfq.data))

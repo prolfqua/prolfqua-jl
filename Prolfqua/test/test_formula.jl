@@ -38,7 +38,8 @@ end
 
 @testset "R parity of formulas and edge cases: $name" for name in [
     "no_intercept", "minus_one_first", "minus_one_last", "dotted", "two_additive", "two_colon", "two_colon_first",
-    "two_no_intercept", "two_minus_term", "two_parentheses", "weights", "features"]
+    "two_no_intercept", "two_minus_term", "two_parentheses", "weights", "features",
+    "zero_and_absent"]
     case = CASES[name]
     lfq = LFQData(read_fixture(case["input"]), config_of(case))
     contrasts = [String(k) => String(v) for (k, v) in case["contrasts"]]

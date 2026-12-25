@@ -14,6 +14,7 @@ function config_of(case)
         factor_depth = c["factor_depth"], hierarchy = as_vector(c["hierarchy"]),
         hierarchy_depth = c["hierarchy_depth"], work_intensity = c["work_intensity"],
         nr_children = c["nr_children"], is_response_transformed = c["is_response_transformed"],
+        opt_se = get(c, "opt_se", nothing),
     )
 end
 
@@ -108,6 +109,7 @@ end
 
 include("test_formula.jl")
 include("test_input_checks.jl")
+include("test_facades.jl")
 
 @testset "Aqua" begin
     Aqua.test_all(Prolfqua)

@@ -13,8 +13,12 @@ Implemented, with results matching R prolfqua (versions in [sessionInfo.txt](Pro
 
 - `AnalysisConfiguration`, `LFQData`
 - `transform_lfqdata`: `robscale`, `log2`, `none`
-- `aggregate_lfqdata`: medpolish
-- `build_contrast_analysis` with method `lm`: per-feature weighted least squares, limma-moderated Wald contrasts; formulas in R's syntax, invalid input rejected as in R
+- `aggregate_lfqdata`: medpolish, limpa
+- `build_contrast_analysis`: formulas in R's syntax, invalid input rejected as in R
+  - `lm`: weighted least squares per feature, moderated Wald contrasts
+  - `limma`, `limma_voom`: linear models of all features, with precision weights in `limma_voom`
+  - `limpa`, `limpa_nested`: limpa's linear model, from protein values or from peptides
+- `get_contrasts`, `get_missing`
 - `Prolfqua.Limma`: port of limma 3.68.5 with limma's function names in snake_case
   - `lm_fit`, `make_contrasts`, `contrasts_fit`, `ebayes` (trend, robust), `treat`
   - `top_table`, `top_treat`, `decide_tests`
@@ -37,6 +41,15 @@ lfq = LFQData(CSV.read("peptides.csv", DataFrame), config)
 proteins = aggregate_lfqdata(transform_lfqdata(lfq; method = "robscale"))
 analysis = build_contrast_analysis(proteins, "~ group_", ["A_vs_Ctrl" => "group_A - group_Ctrl"])
 get_contrasts(analysis)
+```
+
+Other methods, with parameters and from peptides:
+
+```julia
+contrasts = ["A_vs_Ctrl" => "group_A - group_Ctrl"]
+build_contrast_analysis(proteins, "~ group_", contrasts; method = (name = "limma", trend = true, robust = true))
+build_contrast_analysis(transform_lfqdata(lfq), "~ group_", contrasts; method = "limpa_nested")
+list_facades()
 ```
 
 Limma on a features × samples matrix:

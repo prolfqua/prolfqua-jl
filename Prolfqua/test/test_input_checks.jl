@@ -3,8 +3,8 @@
 const EDGE = CASES["no_intercept"]
 edge_data() = allowmissing(read_fixture("edge_input"))
 edge_groups() = ["A_vs_Ctrl" => "group_A - group_Ctrl", "B_vs_Ctrl" => "group_B - group_Ctrl"]
-fit_edge(data = edge_data(); modelstr = "~ group_", contrasts = edge_groups(), config = config_of(EDGE)) =
-    build_contrast_analysis(LFQData(data, config), modelstr, contrasts)
+fit_edge(data = edge_data(); modelstr = "~ group_", contrasts = edge_groups(), config = config_of(EDGE),
+         method = "lm") = build_contrast_analysis(LFQData(data, config), modelstr, contrasts; method)
 raw_config() = (config = config_of(EDGE); config.is_response_transformed = false; config)
 peptide_config() = (config = config_of(CASES["peptide"]); config.work_intensity = "abundance"; config)
 
@@ -23,6 +23,19 @@ function one_replicate()
     data
 end
 
+"The second sample under the name of the first."
+function two_files()
+    data = edge_data()
+    names = unique(data.sampleName)
+    data.sampleName = replace(data.sampleName, names[2] => names[1])
+    data
+end
+
+"A contrast of the factor the model leaves out."
+other_factor(method) = fit_edge(read_fixture("edge_two_input"); modelstr = "~ Treatment", method,
+                                config = config_of(CASES["two_additive"]),
+                                contrasts = ["main" => "TreatmentB - TreatmentA", "b" => "BackgroundX - BackgroundZ"])
+
 const REJECTED_DATA = Dict{String,Function}(
     "duplicate_row" => () -> (data = edge_data(); fit_edge(vcat(data, data[first_observed(), :]))),
     "missing_key" => () -> fit_edge(changed("protein_Id", first_observed(), missing)),
@@ -40,6 +53,16 @@ const REJECTED_DATA = Dict{String,Function}(
     "group_without_data" => () -> fit_edge(changed("abundance", findall(==("B"), edge_data().group_), missing)),
     "no_residual_df" => () -> fit_edge(one_replicate()),
     "zero_rows" => () -> fit_edge(edge_data()[1:0, :]),
+    "two_files_one_sample" => () -> fit_edge(two_files()),
+    "two_files_one_sample_limma" => () -> fit_edge(two_files(); method = "limma"),
+    "other_factor_limma" => () -> other_factor("limma"),
+    "other_factor_limma_voom" => () -> other_factor("limma_voom"),
+    "other_factor_limpa" => () -> other_factor("limpa"),
+    "no_residual_df_limma_voom" => () -> fit_edge(one_replicate(); method = "limma_voom"),
+    "not_aggregated_limma" => () -> fit_edge(read_fixture("empty_sample_input"); config = peptide_config(), method = "limma"),
+    "aggregated_limpa_nested" => () -> fit_edge(method = "limpa_nested"),
+    "missing_count_limpa" => () -> fit_edge(changed("nrPeptides", first_observed(), missing); method = "limpa"),
+    "aggregate_proteins_limpa" => () -> aggregate_lfqdata(LFQData(edge_data(), config_of(EDGE)); method = "limpa"),
 )
 
 @testset "rejected as in R: $(row.kind) $(row.case)" for row in eachrow(read_fixture("rejected"))

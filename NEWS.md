@@ -3,6 +3,10 @@
 ## Prolfqua.jl 0.1.0
 
 - First Julia implementation of prolfqua: `AnalysisConfiguration`, `LFQData`, `transform_lfqdata` (`robscale`, `log2`, `none`), `aggregate_lfqdata` (medpolish), and `build_contrast_analysis` with the `lm` method (weighted or unweighted, limma-moderated Wald contrasts)
+- `build_contrast_analysis` methods `limma` (parameters `weights`, `trend`, `robust`), `limma_voom` (also `span`), `limpa` and `limpa_nested` (`span`, `trend`, `robust`), with the results of R prolfqua 1.35.1; `limpa_nested` takes peptides and quantifies the proteins itself
+- `aggregate_lfqdata(method = "limpa")` quantifies proteins with limpa, with standard errors in `limpa_se` (configuration field `opt_se`), which the method `limpa` uses; `impute_only = true` fills in missing peptide values instead
+- `get_missing()` lists the features and contrasts an analysis could not estimate
+- Differences to R prolfqua: `limma` and `limma_voom` take any weight column per observation (R uses the first value of each sample when the column is not a configured one); the limpa aggregation also takes proteins with one peptide each (R stops); no parameters `plot` and `prefix`
 - `squeeze_var` ports limma's `squeezeVar`, including the `fitFDistUnequalDF1` estimator that limma ≥ 3.62 uses for unequal residual df
 - `Prolfqua.Limma` ports limma 3.68.5: `lm_fit`, `make_contrasts`, `contrasts_fit`, `ebayes` (with `trend`, `robust` and `legacy`), `treat`, `top_table`, `top_treat`, `decide_tests` (`separate`, `global`), `voom`, `vooma`, `remove_batch_effect`, `squeeze_var` (with covariate and `robust`) and `p_adjust`
 - `Prolfqua.Limma` matches R limma 3.68.5 to a relative 1e-8 (most values to 1e-12) on complete data, missing values, observation and array weights, a design with intercept, a rank-deficient design, and counts (voom)
@@ -12,7 +16,7 @@
 - Protein values of `dpc_quant` agree with R to 1e-6 for most proteins and to about 1e-3 for the rest, because R's optimiser stops early
 - Not ported from limma: `arrayWeights` with `method = "reml"`, duplicate spots, `voomaLmFit`, robust `lmFit`, `decideTests` methods `hierarchical` and `nestedF`, gene-set tests, plots
 - Model formulas follow R: `+`, `-`, `*`, `:`, parentheses, `0 +` or `- 1` for no intercept, column names with dots; the string is parsed, never run as code
-- Input that R prolfqua rejects raises an `ArgumentError` instead of returning numbers: duplicate keys, missing keys, Inf or NaN responses, a response not on the log scale, peptide-level data in `lm`, unknown, empty or cancelling contrast groups, collinear designs, and data in which no feature can be fitted
+- Input that R prolfqua rejects raises an `ArgumentError` instead of returning numbers: duplicate keys, missing keys, Inf or NaN responses, a response not on the log scale, peptide-level data in a protein-level method, two files with the same sample name, unknown, empty or cancelling contrast groups, collinear designs, and data in which no feature can be fitted
 - `transform_lfqdata(method = "log2")` warns and leaves data unchanged that are already transformed
 - A missing weight leaves out that observation; a negative weight fails only that feature, with a warning
 - `LFQData` copies its data and configuration, `data_long()` returns a copy, and `adjust_p_values()` returns a new table (argument `group_by_col`, as in R)

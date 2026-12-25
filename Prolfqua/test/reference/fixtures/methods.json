@@ -1,0 +1,202 @@
+[
+  {
+    "case": "protein",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limma_options",
+    "method": {
+      "name": "limma",
+      "weights": null,
+      "trend": true,
+      "robust": true
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limma_trend",
+    "method": {
+      "name": "limma",
+      "trend": true
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limma_voom_options",
+    "method": {
+      "name": "limma_voom",
+      "weights": null,
+      "span": 0.8,
+      "trend": true
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limma_voom_robust",
+    "method": {
+      "name": "limma_voom",
+      "robust": true
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limpa_options",
+    "method": {
+      "name": "limpa",
+      "span": 0.6,
+      "trend": true,
+      "robust": true
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "features",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "features",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "features",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "one_replicate",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "one_replicate",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "limpa_proteins",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "limpa_proteins",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "limpa_nested",
+    "method": {
+      "name": "limpa_nested"
+    }
+  }
+]

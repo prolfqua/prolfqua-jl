@@ -54,17 +54,26 @@ function na_single_sample_children!(data::DataFrame, resp::String, parent::Vecto
 end
 
 """
-    aggregate_lfqdata(lfq; method = "medpolish", maxiter = 10, eps = 0.01)
+    aggregate_lfqdata(lfq; method = "medpolish", kwargs...)
 
-Aggregate the children of each feature (e.g. peptides of a protein) to one value per sample with Tukey's median
-polish, as R prolfqua's `AggregateMedpolish`. The result has the response `medpolish` and the number of observed
-children per sample in `nr_children_<feature>`; every feature appears in every sample that has observations.
+Aggregate the children of each feature (e.g. peptides of a protein) to one value per sample. The result has the number
+of observed children per sample in `nr_children_<feature>`.
+
+- `"medpolish"` (`maxiter = 10`, `eps = 0.01`): Tukey's median polish, as R prolfqua's `AggregateMedpolish`; response
+  `medpolish`, every feature in every sample that has observations
+- `"limpa"` (`impute_only = false`): limpa's quantification with the detection probability curve of the data, as R
+  prolfqua's `AggregateLimpa`; response `limpa` without missing values, standard errors in `limpa_se`. With
+  `impute_only = true` the children stay and only their missing values are filled in
 """
-function aggregate_lfqdata(lfq::LFQData; method::String = "medpolish", maxiter::Int = 10, eps::Float64 = 0.01)
-    method == "medpolish" || throw(ArgumentError("aggregate_lfqdata: only method \"medpolish\" is implemented"))
+function aggregate_lfqdata(lfq::LFQData; method::String = "medpolish", kwargs...)
+    method == "medpolish" && return aggregate_medpolish(lfq; kwargs...)
+    method == "limpa" && return aggregate_limpa(lfq; kwargs...)
+    throw(ArgumentError("aggregate_lfqdata: method must be \"medpolish\" or \"limpa\", not \"$method\""))
+end
+
+function aggregate_medpolish(lfq::LFQData; maxiter::Int = 10, eps::Float64 = 0.01)
     keys = relevant_hierarchy_keys(lfq)
-    length(keys) < length(hierarchy_keys(lfq)) ||
-        throw(ArgumentError("aggregate_lfqdata: hierarchy_depth must be below the number of hierarchy levels"))
+    assert_aggregatable(lfq)
     assert_model_input(lfq)
     is_transformed(lfq) || @warn "medpolish works best with transformed intensities; use transform_lfqdata()."
     resp, sname, fname = response(lfq), sample_name(lfq), file_name(lfq)
@@ -104,6 +113,37 @@ function aggregate_lfqdata(lfq::LFQData; method::String = "medpolish", maxiter::
     config.hierarchy = keys
     config.work_intensity = "medpolish"
     config.nr_children = nr_col
+    config.opt_se = nothing
+    LFQData(result, config)
+end
+
+function aggregate_limpa(lfq::LFQData; impute_only::Bool = false)
+    impute_only || assert_aggregatable(lfq)
+    assert_model_input(lfq)
+    sname, fname = sample_name(lfq), file_name(lfq)
+    children = CellGrid(lfq, String[]; keys = hierarchy_keys(lfq))
+    keys = impute_only ? hierarchy_keys(lfq) : relevant_hierarchy_keys(lfq)
+    ids = unite_keys(children.keys, keys)
+    y = Limma.EList(E = cells(children, response(lfq)), genes = ids)
+    curve = Limpa.dpc(y)
+    values = impute_only ? Limpa.dpc_quant_by_row(y; dpc = curve) : Limpa.dpc_quant(y, ids; dpc = curve)
+
+    features = unique(children.keys[!, keys])[indexin(something(values.genes), unique(ids)), :]
+    samples = unique(lfq.data[!, unique(vcat(fname, sname, lfq.config.factors))])
+    samples[!, sname] = string.(samples[!, sname])
+    sort!(samples, sname)
+    n, m = size(values.E)
+    result = hcat(repeat(samples; inner = n), repeat(features, m))
+    nr_col = "nr_children_" * join(keys, "_")
+    result[!, "limpa"] = vec(values.E)
+    result[!, "limpa_se"] = vec(values.other["standard_error"])
+    result[!, nr_col] = vec(values.other["n_observations"])
+
+    config = copy(lfq.config)
+    config.hierarchy = keys
+    config.work_intensity = "limpa"
+    config.nr_children = nr_col
+    config.opt_se = "limpa_se"
     LFQData(result, config)
 end
 

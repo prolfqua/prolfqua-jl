@@ -47,13 +47,22 @@ function wald_contrasts(fitted, contrasts::Vector{Pair{String,String}}; confint:
     for c in CONTRAST_COLUMNS
         result[!, c] = Float64.(rows[c])
     end
-    zero = [!isnan(s) && s <= sqrt(eps()) * max(1, abs(a)) for (s, a) in zip(result.sigma, result.avg_abundance)]
-    if any(zero)
-        for c in ["sigma", "std.error", "statistic", "p.value", "conf.low", "conf.high"]
-            result[zero, c] .= NaN
-        end
-        @warn "$(length(unique(feature_row[zero]))) features with zero residual variance: test statistics set to NA."
+    na_zero_variance!(result, zero_variance.(result.sigma, result.avg_abundance), names(fitted.keys))
+end
+
+"A residual standard deviation that is rounding noise at this response `level` (R's `.zero_residual_variance`)."
+zero_variance(sigma::Float64, level::Float64) =
+    !isnan(sigma) && sigma <= sqrt(eps()) * max(1, isnan(level) ? 0.0 : abs(level))
+
+"The tests of the rows `zero`, which have no residual variance, become NaN, with one warning (R's `.na_zero_variance`)."
+function na_zero_variance!(result::DataFrame, zero::AbstractVector{Bool}, keys::Vector{String})
+    any(zero) || return result
+    for c in intersect(["sigma", "std.error", "std.error.unmoderated", "statistic", "p.value", "conf.low", "conf.high"],
+                       names(result))
+        result[zero, c] .= NaN
     end
+    ids = key_ids(result[zero, :], keys)
+    @warn "$(length(ids)) features with zero residual variance, e.g. $(examples(ids)): test statistics set to NA."
     result
 end
 

@@ -4,6 +4,22 @@
 abstract type AbstractFacade end
 
 """
+The checks before every fit (the `.setup` of R's facades), then the parsed formula and the cell grid of `lfq`. A `nested`
+method takes data with a hierarchy level below the modelled feature, the others aggregated data.
+"""
+function model_input(lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}};
+                     nested::Bool = false)
+    assert_model_input(lfq)
+    nested ? assert_aggregatable(lfq) : assert_aggregated(lfq)
+    formula = parse_formula(modelstr)
+    assert_formula_columns(lfq, formula)
+    assert_contrast_groups(lfq, contrasts)
+    grid = CellGrid(lfq, predictors(formula); keys = hierarchy_keys(lfq))
+    assert_full_rank_design(formula, grid.annotation)
+    formula, grid
+end
+
+"""
     LMFacade(weights)
 
 Per-feature linear model with moderated Wald contrasts (R prolfqua method `"lm"`). `weights` names the column of
@@ -14,14 +30,8 @@ struct LMFacade <: AbstractFacade
 end
 
 function fit_contrasts(f::LMFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
-    assert_model_input(lfq)
-    assert_aggregated(lfq)
-    formula = parse_formula(modelstr)
-    assert_formula_columns(lfq, formula)
-    assert_contrast_groups(lfq, contrasts)
-    annotation = sample_annotation(lfq, predictors(formula))
-    assert_full_rank_design(formula, annotation)
-    fitted = fit_features(lfq, formula, annotation, f.weights)
+    formula, grid = model_input(lfq, modelstr, contrasts)
+    fitted = fit_features(grid, formula, response(lfq), f.weights)
     assert_estimable_fit(fitted.fits)
     result = wald_contrasts(fitted, contrasts)
     nrow(result) == 0 && throw(ArgumentError("the model `$modelstr` has none of the groups the contrasts name"))
@@ -64,7 +74,8 @@ end
 
 Fit `modelstr` (e.g. `"~ group_"`) per feature with a registered method and compute `contrasts`, pairs of name and
 expression on group names such as `"A_vs_Ctrl" => "group_A - group_Ctrl"`. `method` is a method name or a
-NamedTuple `(name = "lm", weights = nothing)` with parameters. Results: `get_contrasts(analysis)`.
+NamedTuple `(name = "lm", weights = nothing)` with parameters; `list_facades()` lists methods and parameters. Results:
+`get_contrasts(analysis)`, and `get_missing(analysis)` for what could not be estimated.
 """
 function build_contrast_analysis(lfqdata::LFQData, modelstr::AbstractString, contrasts;
                                  method::Union{String,NamedTuple} = "lm")
@@ -90,3 +101,10 @@ end
 
 "Contrast table of an analysis; missing values as `missing`."
 get_contrasts(a::ContrastAnalysis) = mapcols(c -> eltype(c) <: AbstractFloat ? to_missing.(c) : c, a.contrast_table)
+
+"The features and contrasts of an analysis without an estimate, one row per pair, sorted."
+function get_missing(a::ContrastAnalysis)
+    keys = relevant_hierarchy_keys(a.lfqdata)
+    expected = crossjoin(unique(a.lfqdata.data[!, keys]), DataFrame(contrast = first.(a.contrasts)))
+    sort!(antijoin(expected, a.contrast_table; on = [keys; "contrast"]))
+end
