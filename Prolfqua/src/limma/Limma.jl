@@ -19,16 +19,19 @@ using SpecialFunctions: loggamma, polygamma, trigamma
 using Statistics: median
 
 include("rbase.jl")
+include("optim.jl")
 include("splines.jl")
 include("smoothers.jl")
 include("squeeze.jl")
 include("lmfit.jl")
+include("blocks.jl")
 include("contrasts.jl")
 include("ebayes.jl")
 include("toptable.jl")
 include("voom.jl")
 
 export MArrayLM, EList, ContrastMatrix
+export duplicate_correlation, array_weights
 export lm_fit, make_contrasts, contrasts_fit, ebayes, treat, top_table, top_treat, decide_tests
 export voom, vooma, remove_batch_effect
 export squeeze_var, fit_fdist, fit_fdist_robustly, fit_fdist_unequal_df1, p_adjust

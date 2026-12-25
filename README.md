@@ -19,6 +19,11 @@ Implemented, with results matching R prolfqua (versions in [sessionInfo.txt](Pro
   - `lm_fit`, `make_contrasts`, `contrasts_fit`, `ebayes` (trend, robust), `treat`
   - `top_table`, `top_treat`, `decide_tests`
   - `voom`, `vooma`, `remove_batch_effect`, `squeeze_var`, `p_adjust`
+  - `duplicate_correlation`, `array_weights`
+- `Prolfqua.Limpa`: port of limpa 1.4.2, all functions, names in snake_case
+  - `read_diann`, `read_spectronaut`, `read_fragpipe`, `read_maxquant`
+  - `dpc`, `dpc_quant`, `dpc_de`
+  - plots with Makie.jl loaded, `.parquet` files with DuckDB.jl loaded
 
 ## Example
 
@@ -45,9 +50,24 @@ eb = ebayes(contrasts_fit(fit, cm); robust = true)
 top_table(eb; coef = "BvsA", number = Inf)
 ```
 
+Limpa from a DIA-NN report:
+
+```julia
+using Prolfqua.Limma, Prolfqua.Limpa, DuckDB, CairoMakie
+
+peptides = filter_non_proteotypic_peptides(filter_compound_proteins(read_diann("report.parquet")))
+curve = dpc(peptides)
+proteins = dpc_quant(peptides; dpc = curve)
+fit = ebayes(dpc_de(proteins, design; coef_names = ["Intercept", "treated"]))
+top_table(fit; coef = "treated")
+plot_dpc(curve)
+```
+
 ## Tests
 
-`make test` runs the R-parity tests against the reference outputs in `Prolfqua/test/reference/fixtures`; `make fixtures` regenerates them from the installed R prolfqua and limma.
+- `make test`: R-parity tests against the reference outputs in `Prolfqua/test/reference/fixtures`
+- `make test-extensions`: plots and parquet files
+- `make fixtures`: regenerates the reference outputs from the installed R prolfqua, limma and limpa
 
 ## Licence
 

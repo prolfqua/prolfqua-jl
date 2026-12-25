@@ -6,7 +6,11 @@
 - `squeeze_var` ports limma's `squeezeVar`, including the `fitFDistUnequalDF1` estimator that limma ≥ 3.62 uses for unequal residual df
 - `Prolfqua.Limma` ports limma 3.68.5: `lm_fit`, `make_contrasts`, `contrasts_fit`, `ebayes` (with `trend`, `robust` and `legacy`), `treat`, `top_table`, `top_treat`, `decide_tests` (`separate`, `global`), `voom`, `vooma`, `remove_batch_effect`, `squeeze_var` (with covariate and `robust`) and `p_adjust`
 - `Prolfqua.Limma` matches R limma 3.68.5 to a relative 1e-8 (most values to 1e-12) on complete data, missing values, observation and array weights, a design with intercept, a rank-deficient design, and counts (voom)
-- Not ported from limma: blocks and `duplicateCorrelation`, `arrayWeights`, `voomaLmFit`, robust `lmFit`, `decideTests` methods `hierarchical` and `nestedF`, gene-set tests, plots
+- `Prolfqua.Limma` fits correlated samples (`lm_fit` with `block`, `duplicate_correlation`) and estimates the reliability of samples (`array_weights`)
+- `Prolfqua.Limpa` ports limpa 1.4.2 completely: detection probability curves (`dpc`), protein quantification with standard errors (`dpc_quant`), differential expression (`dpc_de`), imputation, filters, simulation, and readers for DIA-NN, Spectronaut, FragPipe and MaxQuant; differences to limpa are listed in its help
+- limpa's plots need Makie.jl (e.g. `using CairoMakie`), reading `.parquet` files needs DuckDB.jl (`using DuckDB`)
+- Protein values of `dpc_quant` agree with R to 1e-6 for most proteins and to about 1e-3 for the rest, because R's optimiser stops early
+- Not ported from limma: `arrayWeights` with `method = "reml"`, duplicate spots, `voomaLmFit`, robust `lmFit`, `decideTests` methods `hierarchical` and `nestedF`, gene-set tests, plots
 - Model formulas follow R: `+`, `-`, `*`, `:`, parentheses, `0 +` or `- 1` for no intercept, column names with dots; the string is parsed, never run as code
 - Input that R prolfqua rejects raises an `ArgumentError` instead of returning numbers: duplicate keys, missing keys, Inf or NaN responses, a response not on the log scale, peptide-level data in `lm`, unknown, empty or cancelling contrast groups, collinear designs, and data in which no feature can be fitted
 - `transform_lfqdata(method = "log2")` warns and leaves data unchanged that are already transformed

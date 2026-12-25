@@ -69,10 +69,35 @@ function ls_fit(X::Matrix{Float64}, y::VecOrMat{Float64}, w::Union{Nothing,Vecto
 end
 
 """
+    EList
+
+Log-expression values, features × samples, with what belongs to them (limma's EList). `genes` and `samples` name rows
+and columns, `annotation` (one row per feature) is limma's `genes` table, `targets` has one row per sample, `other`
+holds further matrices of the size of `E`, `parameters` the parameters of the method that computed `E`. With `raw`
+the values are intensities, 0 for not detected (limma's EListRaw).
+"""
+Base.@kwdef struct EList
+    E::Matrix{Float64}
+    samples::Union{Nothing,Vector{String}} = nothing
+    annotation::Union{Nothing,DataFrame} = nothing
+    targets::Union{Nothing,DataFrame} = nothing
+    other::Dict{String,Matrix} = Dict{String,Matrix}()
+    parameters::NamedTuple = NamedTuple()
+    raw::Bool = false
+    weights::Union{Nothing,Matrix{Float64}} = nothing
+    design::Union{Nothing,Matrix{Float64}} = nothing
+    design_names::Union{Nothing,Vector{String}} = nothing
+    genes::Union{Nothing,Vector{String}} = nothing
+    lib_size::Union{Nothing,Vector{Float64}} = nothing
+    span::Union{Nothing,Float64} = nothing
+end
+
+"""
     MArrayLM
 
 Fitted linear models of all rows (limma's MArrayLM). Matrices have one row per feature and one column per coefficient
-(or contrast); `ebayes` and `treat` fill the moderated statistics.
+(or contrast); `ebayes` and `treat` fill the moderated statistics. A fit with precision weights estimated on the way
+also has the data with these weights (`elist`), the `span` and points of the variance `trend`, and `sample_weights`.
 """
 Base.@kwdef struct MArrayLM
     coefficients::Matrix{Float64}
@@ -100,6 +125,12 @@ Base.@kwdef struct MArrayLM
     F::Union{Nothing,Vector{Float64}} = nothing
     F_p_value::Union{Nothing,Vector{Float64}} = nothing
     treat_lfc::Union{Nothing,Float64} = nothing
+    block::Union{Nothing,Vector} = nothing
+    correlation::Union{Nothing,Float64} = nothing
+    elist::Union{Nothing,EList} = nothing
+    span::Union{Nothing,Float64} = nothing
+    trend::Union{Nothing,NamedTuple} = nothing
+    sample_weights::Union{Nothing,Vector{Float64}} = nothing
 end
 
 "A copy of `fit` with the given fields replaced."
@@ -113,28 +144,25 @@ function Base.show(io::IO, fit::MArrayLM)
           " coefficients (", join(fit.coef_names, ", "), "), ", state)
 end
 
-"""
-    EList
-
-Log-expression values with optional precision weights (limma's EList), as returned by `voom` and `vooma`.
-"""
-Base.@kwdef struct EList
-    E::Matrix{Float64}
-    weights::Union{Nothing,Matrix{Float64}} = nothing
-    design::Union{Nothing,Matrix{Float64}} = nothing
-    design_names::Union{Nothing,Vector{String}} = nothing
-    genes::Union{Nothing,Vector{String}} = nothing
-    lib_size::Union{Nothing,Vector{Float64}} = nothing
-    span::Union{Nothing,Float64} = nothing
-end
-
 function Base.show(io::IO, el::EList)
-    print(io, "EList: ", size(el.E, 1), " features × ", size(el.E, 2), " samples",
+    print(io, "EList: ", size(el.E, 1), " features × ", size(el.E, 2), " samples", el.raw ? ", raw intensities" : "",
           el.weights === nothing ? "" : ", with weights")
 end
 
+"A copy of `el` with the given fields replaced."
+function update(el::EList; changes...)
+    EList(; (f => (haskey(changes, f) ? changes[f] : getfield(el, f)) for f in fieldnames(EList))...)
+end
+
+"The rows `rows` of an EList, with their weights, names, annotation and other matrices."
+function Base.getindex(el::EList, rows::AbstractVector)
+    pick(x) = x === nothing ? nothing : x[rows, ntuple(_ -> :, ndims(x) - 1)...]
+    update(el; E = el.E[rows, :], weights = pick(el.weights), genes = pick(el.genes),
+           annotation = pick(el.annotation), other = Dict{String,Matrix}(k => v[rows, :] for (k, v) in el.other))
+end
+
 "A Float64 matrix with NaN for missing values."
-nan_matrix(y::AbstractMatrix) = [ismissing(v) ? NaN : Float64(v) for v in y]
+nan_matrix(y::AbstractMatrix) = Float64[ismissing(v) ? NaN : Float64(v) for v in y]
 
 "The design as a matrix and its column names: a DataFrame keeps its column names."
 design_matrix(design::DataFrame, coef_names) = (Matrix{Float64}(design), String.(names(design)))
@@ -213,14 +241,17 @@ function lm_series(M::Matrix{Float64}, X::Matrix{Float64}, W::Union{Nothing,Matr
 end
 
 """
-    lm_fit(y, design = nothing; weights = nothing, genes = nothing, coef_names = nothing) -> MArrayLM
+    lm_fit(y, design = nothing; weights = nothing, block = nothing, correlation = nothing, genes = nothing,
+           coef_names = nothing) -> MArrayLM
 
 limma's `lmFit` (least squares): a linear model per row of `y` (features × samples, NaN or `missing` for missing
 values). `design` is a matrix (columns named by `coef_names`) or a DataFrame of numeric columns; without a design
 every row gets its mean. `weights` are observation weights (a matrix), probe weights (one per row) or array weights
-(one per sample). An `EList` brings its own weights and design.
+(one per sample). Samples of one `block` are correlated by `correlation`, see `duplicate_correlation`. An `EList`
+brings its own weights and design.
 """
-function lm_fit(y::AbstractMatrix, design = nothing; weights = nothing, genes = nothing, coef_names = nothing)
+function lm_fit(y::AbstractMatrix, design = nothing; weights = nothing, block = nothing, correlation = nothing,
+                genes = nothing, coef_names = nothing)
     E = nan_matrix(y)
     ngenes, narrays = size(E)
     ngenes == 0 && throw(ArgumentError("expression matrix has zero rows"))
@@ -231,15 +262,21 @@ function lm_fit(y::AbstractMatrix, design = nothing; weights = nothing, genes = 
     ne = non_estimable(X, names)
     ne === nothing || @info "Coefficients not estimable: $(join(ne, " "))"
     W, arrayweights = weights === nothing ? (nothing, false) : as_matrix_weights(weights, ngenes, narrays)
-    fit = lm_series(E, X, W, arrayweights)
+    block !== nothing && correlation === nothing &&
+        throw(ArgumentError("the correlation must be set, see duplicate_correlation"))
+    fit = block === nothing ? lm_series(E, X, W, arrayweights) :
+          gls_series(E, X, W, arrayweights, block, Float64(correlation))
     if size(fit.coefficients, 2) > 1
         partial = count(i -> 0 < count(isnan, view(fit.coefficients, i, :)) < size(fit.coefficients, 2), 1:ngenes)
         partial > 0 && @warn "Partial NA coefficients for $partial probe(s)"
     end
     MArrayLM(; fit..., Amean = row_means(E), design = X, coef_names = names,
-             genes = genes === nothing ? string.(1:ngenes) : String.(genes))
+             genes = genes === nothing ? string.(1:ngenes) : String.(genes),
+             block = block === nothing ? nothing : collect(block),
+             correlation = block === nothing ? nothing : Float64(correlation))
 end
 
-lm_fit(el::EList, design = nothing; weights = el.weights, genes = el.genes, coef_names = nothing) =
-    lm_fit(el.E, design === nothing ? el.design : design; weights, genes,
+lm_fit(el::EList, design = nothing; weights = el.weights, block = nothing, correlation = nothing, genes = el.genes,
+       coef_names = nothing) =
+    lm_fit(el.E, design === nothing ? el.design : design; weights, block, correlation, genes,
            coef_names = design === nothing && coef_names === nothing ? el.design_names : coef_names)

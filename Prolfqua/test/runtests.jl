@@ -50,6 +50,7 @@ const RESULT_COLUMNS = ["estimate", "avg_abundance", "std.error.unmoderated", "d
 end
 
 include("test_limma.jl")
+include("test_limpa.jl")
 
 @testset "R parity: $name" for name in ["protein", "peptide", "two_factor"]
     case = CASES[name]

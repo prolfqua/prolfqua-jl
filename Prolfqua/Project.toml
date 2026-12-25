@@ -4,21 +4,36 @@ version = "0.1.0"
 authors = ["Witold Wolski"]
 
 [deps]
+CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 StatsModels = "3eaba693-59b7-5ba5-a881-562e759f1c8d"
 
+[weakdeps]
+DuckDB = "d2f5444f-75bc-4fdf-ac35-56f514c445e1"
+Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
+
+[extensions]
+ProlfquaDuckDBExt = "DuckDB"
+ProlfquaMakieExt = "Makie"
+
 [compat]
+CSV = "1.3"
 DataFrames = "1.8.3"
 Distributions = "0.25.136"
+DuckDB = "2"
 LinearAlgebra = "1.12"
+Logging = "1.11"
+Makie = "0.24"
+Random = "1.11"
 SpecialFunctions = "2.9.2"
 Statistics = "1.11.5"
 StatsModels = "0.7.10"
-CSV = "0.10, 1"
 JSON = "1"
 Test = "1"
 Aqua = "0.8"
@@ -26,9 +41,8 @@ julia = "1.12"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
-CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "CSV", "JSON", "Test"]
+test = ["Aqua", "JSON", "Test"]

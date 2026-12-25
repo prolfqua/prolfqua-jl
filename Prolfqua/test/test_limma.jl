@@ -189,6 +189,28 @@ end
         @test agrees(rb, read_limma_matrix("remove_batch_effect")[1])
     end
 
+    @testset "blocks and sample weights" begin
+        correlations = read_limma("block_correlations")
+        consensus = read_limma("block_consensus")
+        for (column, data, weights) in (("missing", ym, nothing), ("weighted", y, obs_weights))
+            dc = duplicate_correlation(data, design; block = samples.batch, weights)
+            # the correlation of a row is estimated by an iteration that stops at a tolerance of 1e-6
+            @test agrees(as_matrix(dc.atanh_correlations), as_matrix(nan(correlations[!, column])); rtol = 1e-6)
+            @test dc.consensus_correlation ≈ consensus[1, column] rtol = 1e-7
+        end
+        block = (block = samples.batch, correlation = 0.3)
+        check_fit(lm_fit(y, design; block...), "block_lmfit")
+        check_fit(lm_fit(y, design; weights = samples.array_weights, block...), "block_lmfit_arrayweights")
+        check_fit(lm_fit(ym, design; weights = obs_weights, block...), "block_lmfit_missing")
+        reliability = read_limma("array_weights")
+        for (column, w) in (("gene_by_gene", array_weights(y, design)), ("missing", array_weights(ym, design)),
+                            ("weighted", array_weights(y, design; weights = obs_weights)),
+                            ("groups", array_weights(ym, design; var_group = repeat(["A", "B", "C"]; inner = 3))))
+            @test agrees(as_matrix(w), as_matrix(reliability[!, column]); label = "array_weights $column")
+        end
+        @test_throws ArgumentError lm_fit(y, design; block = samples.batch)
+    end
+
     @testset "smoothers, splines, p_adjust" begin
         s = read_limma("smoothers")
         x, yy, w = s.x, s.y, s.w

@@ -198,4 +198,20 @@ write_fixture(data.frame(
   hochberg = p.adjust(p, "hochberg"), bonferroni = p.adjust(p, "bonferroni")
 ), "p_adjust")
 
+# Samples in blocks (three blocks of three), and the reliability of samples. Last, so that the data above keep their
+# random numbers
+blocks <- as.integer(batch)
+dc <- suppressWarnings(duplicateCorrelation(ym, design, block = blocks))
+dcw <- suppressWarnings(duplicateCorrelation(y, design, block = blocks, weights = weights))
+write_fixture(data.frame(missing = dc$atanh.correlations, weighted = dcw$atanh.correlations), "block_correlations")
+write_fixture(data.frame(missing = dc$consensus.correlation, weighted = dcw$consensus.correlation), "block_consensus")
+dump_fit(lmFit(y, design, block = blocks, correlation = 0.3), "block_lmfit")
+dump_fit(lmFit(y, design, block = blocks, correlation = 0.3, weights = array_weights), "block_lmfit_arrayweights")
+dump_fit(suppressWarnings(lmFit(ym, design, block = blocks, correlation = 0.3, weights = weights)),
+         "block_lmfit_missing")
+write_fixture(data.frame(
+  gene_by_gene = arrayWeights(y, design, method = "genebygene"), missing = arrayWeights(ym, design),
+  weighted = arrayWeights(y, design, weights = weights), groups = arrayWeights(ym, design, var.group = group)
+), "array_weights")
+
 writeLines(capture.output(sessionInfo()), file.path(out, "sessionInfo.txt"))
