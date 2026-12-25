@@ -27,34 +27,43 @@ function qr_rank_columns(X::AbstractMatrix{Float64}; tol::Float64 = 1e-7)
     kept
 end
 
-"Least-squares fit of one response, as R's `lm.fit`/`lm.wfit`."
-struct LSFit
-    coefficients::Vector{Float64}   # NaN for columns left out
+"""
+Least-squares fit of one response (vectors) or of several with the same design and weights (matrices with one column
+per response), as R's `lm.fit`/`lm.wfit`.
+"""
+struct LSFit{A<:VecOrMat{Float64}}
+    coefficients::A                 # NaN for columns left out
     kept::Vector{Int}               # estimable columns, = pivot[1:rank]
     pivot::Vector{Int}
     rank::Int
     cov_unscaled::Matrix{Float64}   # rank × rank, R's chol2inv(qr)
-    effects::Vector{Float64}        # Q'y of the weighted problem
-    fitted::Vector{Float64}
+    effects::A                      # Q'y of the weighted problem
+    fitted::A
 end
 
-function ls_fit(X::AbstractMatrix{Float64}, y::AbstractVector{Float64}, w = nothing; tol::Float64 = 1e-7)
+"""
+    ls_fit(X, y, w = nothing; tol = 1e-7) -> LSFit
+
+The least-squares fit behind every linear model of Prolfqua and Prolfqua.Limma. `y` is a vector or a samples ×
+responses matrix without missing values, `w` positive weights, one per sample.
+"""
+function ls_fit(X::Matrix{Float64}, y::VecOrMat{Float64}, w::Union{Nothing,Vector{Float64}} = nothing;
+                tol::Float64 = 1e-7)
     n, p = size(X)
+    responses = Base.tail(axes(y))   # empty for one response
     sw = w === nothing ? ones(n) : sqrt.(w)
     Xw = X .* sw
     yw = y .* sw
     kept = qr_rank_columns(Xw; tol)
     rank = length(kept)
     pivot = vcat(kept, setdiff(1:p, kept))
-    coefficients = fill(NaN, p)
-    if rank == 0
-        return LSFit(coefficients, kept, pivot, 0, zeros(0, 0), copy(yw), zeros(n))
-    end
+    coefficients = fill(NaN, p, length.(responses)...)
+    rank == 0 && return LSFit(coefficients, kept, pivot, 0, zeros(0, 0), yw, zero(yw))
     F = qr(Xw[:, kept])
     R = UpperTriangular(F.R)
     effects = F.Q' * yw
-    b = R \ effects[1:rank]
-    coefficients[kept] = b
+    b = R \ effects[1:rank, responses...]
+    coefficients[kept, responses...] = b
     Rinv = inv(R)
     LSFit(coefficients, kept, pivot, rank, Matrix(Rinv * Rinv'), effects, (Xw[:, kept] * b) ./ sw)
 end
@@ -171,29 +180,22 @@ function lm_series(M::Matrix{Float64}, X::Matrix{Float64}, W::Union{Nothing,Matr
         M = copy(M)
         M[.!isfinite.(W)] .= NaN
     end
-    coefficients = fill(NaN, ngenes, nbeta)
     stdev_unscaled = fill(NaN, ngenes, nbeta)
 
     if all(isfinite, M) && (W === nothing || arrayweights)
-        sw = W === nothing ? ones(narrays) : sqrt.(W[1, :])
-        Xw = X .* sw
-        kept = qr_rank_columns(Xw)
-        rank = length(kept)
-        F = qr(Xw[:, kept])
-        R = UpperTriangular(F.R)
-        effects = F.Q' * (M' .* sw)
-        coefficients[:, kept] = (R \ effects[1:rank, :])'
-        Rinv = inv(R)
-        cov = Matrix(Rinv * Rinv')
-        stdev_unscaled[:, kept] .= sqrt.(diag(cov))'
+        shared = ls_fit(X, permutedims(M), W === nothing ? nothing : W[1, :])
+        effects = shared.effects
+        rank = shared.rank
+        stdev_unscaled[:, shared.kept] .= sqrt.(diag(shared.cov_unscaled))'
         df = narrays - rank
         sigma = df > 0 ? [sqrt(r_sum(view(effects, (rank+1):narrays, g) .^ 2) / df) for g in 1:ngenes] :
                 fill(NaN, ngenes)
-        return (coefficients = coefficients, stdev_unscaled = stdev_unscaled, sigma = sigma,
-                df_residual = fill(Float64(df), ngenes), cov_coefficients = cov,
-                pivot = vcat(kept, setdiff(1:nbeta, kept)), rank = rank)
+        return (coefficients = permutedims(shared.coefficients), stdev_unscaled = stdev_unscaled, sigma = sigma,
+                df_residual = fill(Float64(df), ngenes), cov_coefficients = shared.cov_unscaled,
+                pivot = shared.pivot, rank = rank)
     end
 
+    coefficients = fill(NaN, ngenes, nbeta)
     sigma = fill(NaN, ngenes)
     df_residual = zeros(ngenes)
     for i in 1:ngenes

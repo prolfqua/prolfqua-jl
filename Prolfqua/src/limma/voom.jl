@@ -59,12 +59,9 @@ function vooma(y, design = nothing; predictor = nothing, span = nothing, legacy_
     X, names = design !== nothing ? design_matrix(design, coef_names) :
                el.design !== nothing ? (el.design, el.design_names) : (ones(narrays, 1), ["GrandMean"])
 
-    kept = qr_rank_columns(X)
-    rank = length(kept)
-    F = qr(X[:, kept])
-    effects = F.Q' * Matrix(E')
-    mu = (X[:, kept] * (UpperTriangular(F.R) \ effects[1:rank, :]))'
-    s2 = [r_sum(view(effects, (rank+1):narrays, g) .^ 2) / (narrays - rank) for g in 1:ngenes]
+    fit = ls_fit(X, permutedims(E))
+    mu = permutedims(fit.fitted)
+    s2 = [r_sum(view(fit.effects, (fit.rank+1):narrays, g) .^ 2) / (narrays - fit.rank) for g in 1:ngenes]
     sx = A
     sy = sqrt.(sqrt.(s2))
     if predictor !== nothing

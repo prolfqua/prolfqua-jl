@@ -1,9 +1,6 @@
 # Per-feature weighted least squares, as R prolfqua's matrix fit of `lm` (ModelMatrixLM) -----
 
-"""
-Least-squares fit of one feature with R's rank detection (LINPACK dqrdc2, tolerance 1e-7): a column is left out
-when it adds less than `tol` of its own norm to the columns before it.
-"""
+"Least-squares fit of one feature in the form Wald contrasts need, with the null space of a rank-deficient design."
 struct FeatureFit
     coefficients::Vector{Float64}   # 0 for left-out columns
     cov_unscaled::Matrix{Float64}   # 0 rows and columns for left-out columns
@@ -14,38 +11,25 @@ struct FeatureFit
     rank::Int
 end
 
-function wls_fit(X::Matrix{Float64}, y::Vector{Float64}, w::Vector{Float64}; tol::Float64 = 1e-7)
+"Fit one feature with `Limma.ls_fit`; observations with weight 0 are left out and do not count as df."
+function feature_fit(X::Matrix{Float64}, y::Vector{Float64}, w::Vector{Float64})
     used = w .!= 0
-    sw = sqrt.(w[used])
-    Xw = X[used, :] .* sw
-    yw = y[used] .* sw
-    n, p = size(Xw)
-    kept = Int[]
-    for j in 1:p
-        column = Xw[:, j]
-        column_norm = norm(column)
-        residual = isempty(kept) ? column : column - Xw[:, kept] * (Xw[:, kept] \ column)
-        norm(residual) >= tol * (column_norm == 0 ? 1.0 : column_norm) && column_norm > 0 && push!(kept, j)
-    end
-    rank = length(kept)
-    F = qr(Xw[:, kept])
-    R = UpperTriangular(F.R)
-    b = R \ (Matrix(F.Q)' * yw)[1:rank]
+    Xu, wu = X[used, :], w[used]
+    fit = ls_fit(Xu, y[used], wu)
+    kept, dropped = fit.kept, fit.pivot[(fit.rank+1):end]
+    p = size(X, 2)
     coefficients = zeros(p)
-    coefficients[kept] = b
+    coefficients[kept] = fit.coefficients[kept]
     cov_unscaled = zeros(p, p)
-    Rinv = inv(R)
-    cov_unscaled[kept, kept] = Rinv * Rinv'
-    dropped = setdiff(1:p, kept)
+    cov_unscaled[kept, kept] = fit.cov_unscaled
     null_space = zeros(p, length(dropped))
-    for (k, j) in enumerate(dropped)
-        null_space[j, k] = 1
-        null_space[kept, k] = -(R \ (Matrix(F.Q)' * Xw[:, j])[1:rank])
+    if !isempty(dropped)
+        null_space[dropped, :] = Matrix(I, length(dropped), length(dropped))
+        null_space[kept, :] = -ls_fit(Xu[:, kept], Xu[:, dropped], wu).coefficients
     end
-    residuals = yw - Xw[:, kept] * b
-    df = n - rank
-    rss = sum(abs2, residuals)
-    FeatureFit(coefficients, cov_unscaled, null_space, sqrt(rss / df), rss / df, df, rank)
+    df = count(used) - fit.rank
+    scale = sum(abs2, fit.effects[(fit.rank+1):end]) / df
+    FeatureFit(coefficients, cov_unscaled, null_space, sqrt(scale), scale, df, fit.rank)
 end
 
 "R's `.estimable_linfct`: rows of `linfct` orthogonal to the null space of the design."
@@ -111,7 +95,7 @@ function fit_features(lfq::LFQData, formula::ModelFormula, annotation::DataFrame
         design === nothing && continue
         rows = findall(observed[design.samples])
         columns = design.samples[rows]
-        fits[i] = (wls_fit(design.X[rows, :], Y[i, columns], W[i, columns]), key)
+        fits[i] = (feature_fit(design.X[rows, :], Y[i, columns], W[i, columns]), key)
     end
     isempty(negative) || @warn "$(length(negative)) features with a negative weight cannot be fitted, e.g. " *
                                examples(replace.(feature_levels[negative], "\r" => "~"))

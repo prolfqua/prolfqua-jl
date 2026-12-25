@@ -83,6 +83,28 @@ include("test_limma.jl")
                  RESULT_COLUMNS)
 end
 
+@testset "one least-squares fit" begin
+    X = [1.0 0 1; 1 0 1; 1 0 1; 0 1 1; 0 1 1; 0 1 1]      # third column = first + second
+    Y = [3.1 1.0; 2.7 1.5; 3.3 0.2; 5.0 2.2; 5.4 2.9; 4.7 2.4]
+    w = [1.0, 2, 0.5, 3, 1, 2]
+    together = Prolfqua.ls_fit(X, Y, w)
+    for g in 1:2
+        single = Prolfqua.ls_fit(X, Y[:, g], w)
+        @test single.kept == together.kept == [1, 2]
+        @test isequal(isnan.(single.coefficients), [false, false, true])
+        for field in (:coefficients, :effects, :fitted)
+            @test isapprox(getfield(single, field), getfield(together, field)[:, g]; rtol = 1e-12, nans = true)
+        end
+    end
+    # the per-feature fit of `lm`: weight 0 is an observation left out, left-out columns span the null space
+    zero_weight = Prolfqua.feature_fit(X, Y[:, 1], [0.0; w[2:end]])
+    left_out = Prolfqua.feature_fit(X[2:end, :], Y[2:end, 1], w[2:end])
+    @test all(getfield(zero_weight, f) == getfield(left_out, f) for f in fieldnames(Prolfqua.FeatureFit))
+    @test (left_out.rank, left_out.df_residual) == (2, 3)
+    @test left_out.null_space ≈ reshape([-1.0, -1, 1], 3, 1)
+    @test Prolfqua.estimable([-1.0 1 0; 0 0 1], left_out) == [true, false]
+end
+
 include("test_formula.jl")
 include("test_input_checks.jl")
 

@@ -13,7 +13,8 @@ using Statistics: mean, median
 import StatsModels
 
 include("limma/Limma.jl")
-using .Limma: contrast_names, eval_contrast_expression, p_adjust, qr_rank_columns, squeeze_var, tokenize_contrast
+using .Limma: contrast_names, eval_contrast_expression, ls_fit, p_adjust, qr_rank_columns, squeeze_var,
+              tokenize_contrast
 
 include("utils.jl")
 include("config.jl")
