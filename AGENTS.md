@@ -28,6 +28,7 @@ Skill: `julia-package-development`. `make test` stays the gate before a commit.
 - Plots (Makie) and parquet (DuckDB) are package extensions in `ext/`; Parquet2.jl crashed Julia on a file written by nanoparquet
 - One least-squares fit: `Limma.ls_fit` (one response or a matrix of them); `feature_fit` in the core and `lm_series`, `vooma` in Limma call it. Do not write another QR solve
 - Methods get their data as `CellGrid` matrices (`src/cell_grid.jl`), features × samples; `limma_contrasts` makes the contrast table of every fit from Limma or Limpa
+- `lm` and `lm_impute` share `fit_features`, `wald_contrasts` and `moderate_contrasts`. A way to enter missing values is a `DetectionModel` subtype with a `cell_weights` method (`src/detection.jl`), listed in `DETECTION_MODELS`; the limit of detection and the borrowed variance are in `src/lod.jl`
 - Runs of the methods against R are listed in `fixtures/methods.json`; add a run in `generate_r_fixtures.R`, `test_facades.jl` picks it up
 - Formula strings are parsed in `src/formula.jl` and never evaluated; input checks live in `src/checks.jl` and mirror R's `conditions.R`. Input R rejects gets a row in `rejected.csv`
 - `Manifest.toml` is not committed

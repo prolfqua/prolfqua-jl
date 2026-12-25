@@ -17,6 +17,7 @@ Implemented, with results matching R prolfqua (versions in [sessionInfo.txt](Pro
 - `build_contrast_analysis`: formulas in R's syntax, invalid input rejected as in R
   - `lm`: weighted least squares per feature, moderated Wald contrasts
   - `limma`, `limma_voom`: linear models of all features, with precision weights in `limma_voom`
+  - `lm_impute`, `limma_impute`, `limma_voom_impute`: contrasts for proteins that miss a whole group, with missing values entered at the limit of detection
   - `limpa`, `limpa_nested`: limpa's linear model, from protein values or from peptides
 - `get_contrasts`, `get_missing`
 - `Prolfqua.Limma`: port of limma 3.68.5 with limma's function names in snake_case
@@ -48,6 +49,7 @@ Other methods, with parameters and from peptides:
 ```julia
 contrasts = ["A_vs_Ctrl" => "group_A - group_Ctrl"]
 build_contrast_analysis(proteins, "~ group_", contrasts; method = (name = "limma", trend = true, robust = true))
+build_contrast_analysis(proteins, "~ group_", contrasts; method = (name = "lm_impute", lod_weight = "detection"))
 build_contrast_analysis(transform_lfqdata(lfq), "~ group_", contrasts; method = "limpa_nested")
 list_facades()
 ```

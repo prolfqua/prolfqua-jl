@@ -62,6 +62,13 @@ const REJECTED_DATA = Dict{String,Function}(
     "not_aggregated_limma" => () -> fit_edge(read_fixture("empty_sample_input"); config = peptide_config(), method = "limma"),
     "aggregated_limpa_nested" => () -> fit_edge(method = "limpa_nested"),
     "missing_count_limpa" => () -> fit_edge(changed("nrPeptides", first_observed(), missing); method = "limpa"),
+    "no_donors_lm_impute" => () -> fit_edge(one_replicate(); method = "lm_impute"),
+    "no_donors_limma_impute" => () -> fit_edge(one_replicate(); method = "limma_impute"),
+    "infinite_lod" => () -> fit_edge(method = (name = "lm_impute", lod = Inf)),
+    "unknown_lod_weight" => () -> fit_edge(method = (name = "lm_impute", lod_weight = "none")),
+    "unknown_borrow_method" => () -> fit_edge(method = (name = "lm_impute", borrow_method = "none")),
+    "unknown_df_method" => () -> fit_edge(method = (name = "limma_impute", df_method = "none")),
+    "not_aggregated_lm_impute" => () -> fit_edge(read_fixture("empty_sample_input"); config = peptide_config(), method = "lm_impute"),
     "aggregate_proteins_limpa" => () -> aggregate_lfqdata(LFQData(edge_data(), config_of(EDGE)); method = "limpa"),
 )
 

@@ -21,11 +21,15 @@ end
     lfq, contrasts = model_data(run["case"], method.name)
     table = get_contrasts(build_contrast_analysis(lfq, CASES[run["case"]]["modelstr"], contrasts; method))
     r = read_fixture("$(run["case"])_$(run["run"])_contrasts")
-    # limpa's protein values are optima, reproducible to about 1e-4 in R itself; a protein without residual variance puts
-    # rounding noise into the trend of limma_voom
+    # limpa's protein values are optima, reproducible to about 1e-4 in R itself, and so is the detection curve of
+    # `posterior`; a protein without residual variance puts rounding noise into the trend of limma_voom
     rtol = method.name == "limpa_nested" ? 1e-4 :
-           method.name == "limma_voom" && run["case"] in ("features", "zero_and_absent") ? 1e-6 : 1e-8
-    test_matches(table, r, [relevant_hierarchy_keys(lfq); "contrast"], RESULT_COLUMNS; rtol)
+           get(method, :lod_weight, "") == "posterior" ? 1e-5 :
+           startswith(method.name, "limma_voom") && run["case"] in ("features", "zero_and_absent") ? 1e-6 : 1e-8
+    keys = [relevant_hierarchy_keys(lfq); "contrast"]
+    test_matches(table, r, keys, [RESULT_COLUMNS; intersect(["lod_weight_sum"], names(r))]; rtol)
+    types = innerjoin(table, r; on = keys, renamecols = "" => "_r")
+    @test types.estimate_type == types.estimate_type_r
     @test all(table.model_name .== method.name)
     run["case"] == "protein" && @test names(table) == names(r)
 end
@@ -49,6 +53,19 @@ end
         @test !isequal(fit(nothing).estimate, fit("nrPeptides").estimate)
         @test_throws ArgumentError fit("no_such_column")
     end
+end
+
+@testset "borrowed covariance without a coefficient of the borrower" begin
+    # all donors miss group B, the borrowers have one value per group: they borrow sigma. R leaves out the variance of
+    # the coefficient the donors lack and gets too small standard errors
+    data = edge_data()
+    proteins = unique(data.protein_Id)
+    few = in.(data.protein_Id, Ref(proteins[1:10]))
+    first_sample = Set(minimum(g.sampleName) for g in groupby(data, :group_))
+    data.abundance[.!few .& (data.group_ .== "B")] .= missing
+    data.abundance[few .& .!in.(data.sampleName, Ref(first_sample))] .= missing
+    fit(borrow_method) = get_contrasts(fit_edge(data; method = (; name = "lm_impute", lod_weight = "detection", borrow_method)))
+    @test isequal(fit("vcov"), fit("sigma"))
 end
 
 @testset "limpa aggregation" begin

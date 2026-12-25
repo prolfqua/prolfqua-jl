@@ -38,6 +38,19 @@ option_runs <- list(
   limma_voom_robust = list(name = "limma_voom", robust = TRUE),
   limpa_options = list(name = "limpa", span = 0.6, trend = TRUE, robust = TRUE)
 )
+lod_weights <- c("rescue", "rescue_empty", "detection", "detection_p0_sample", "tobit", "posterior")
+impute_runs <- c(
+  stats::setNames(lapply(lod_weights, function(m) list(name = "lm_impute", lod_weight = m)), lod_weights),
+  list(limma_impute = "limma_impute", limma_voom_impute = "limma_voom_impute")
+)
+impute_option_runs <- list(
+  rescue_vcov = list(name = "lm_impute", borrow_method = "vcov"),
+  rescue_borrowed = list(name = "lm_impute", df_method = "borrowed", weights = NULL, lod = 14),
+  detection_options = list(name = "lm_impute", lod_weight = "detection", borrow_method = "vcov", df_method = "borrowed"),
+  posterior_options = list(name = "lm_impute", lod_weight = "posterior", weights = NULL),
+  limma_impute_options = list(name = "limma_impute", lod = 14, df_method = "borrowed", weights = NULL, trend = TRUE),
+  limma_voom_impute_options = list(name = "limma_voom_impute", span = 0.8, robust = TRUE)
+)
 method_runs <- list()
 run_methods <- function(case, lfq, modelstr, contrasts, runs = default_runs) {
   for (run in names(runs)) {
@@ -63,7 +76,13 @@ run_case <- function(name, sim, modelstr, contrasts, aggregate = FALSE) {
   write_fixture(fa$get_contrasts(), paste0(name, "_lm_contrasts"))
   fu <- build_contrast_analysis(model_input, modelstr, contrasts, method = list(name = "lm", weights = NULL))
   write_fixture(fu$get_contrasts(), paste0(name, "_lm_unweighted_contrasts"))
-  run_methods(name, model_input, modelstr, contrasts, if (name == "protein") c(default_runs, option_runs) else default_runs)
+  run_methods(
+    name,
+    model_input,
+    modelstr,
+    contrasts,
+    c(default_runs, if (name == "protein") option_runs, if (name == "peptide") impute_runs["posterior"] else impute_runs)
+  )
   list(config = config_json(sim$config), modelstr = modelstr, contrasts = as.list(contrasts))
 }
 
@@ -146,6 +165,7 @@ for (name in names(two_formulas)) {
 }
 
 observed <- which(!is.na(base$abundance))
+replicate_nr <- ave(seq_len(nrow(base)), base$protein_Id, base$group_, FUN = seq_along)
 proteins <- unique(base$protein_Id)
 of_protein <- function(i) which(base$protein_Id == proteins[i] & !is.na(base$abundance))
 weights <- base
@@ -153,11 +173,12 @@ weights$nrPeptides[of_protein(2)[1]] <- NA # missing: that cell is left out
 weights$nrPeptides[of_protein(3)[1:2]] <- 0
 weights$nrPeptides[of_protein(5)[1]] <- -1 # negative: the fit of this protein fails
 # limpa needs the number of peptides of every observed value: only limma and limma_voom take a missing one
-cases$weights <- run_edge("weights", weights, edge$config, "~ group_", groups, runs = default_runs[c("limma", "limma_voom")])
+cases$weights <- run_edge("weights", weights, edge$config, "~ group_", groups, runs = c(default_runs[c("limma", "limma_voom")], impute_runs))
 features <- base
 features$abundance[of_protein(3)] <- 7 # zero residual variance
 features$abundance[features$protein_Id %in% proteins[4:7] & features$group_ == "B"] <- NA
-cases$features <- run_edge("features", features, edge$config, "~ group_", groups, runs = default_runs)
+cases$features <- run_edge("features", features, edge$config, "~ group_", groups,
+                           runs = c(default_runs, impute_runs, impute_option_runs))
 for (method in c("lm", "limma")) {
   fa <- suppressWarnings(build_contrast_analysis(LFQData$new(features, edge$config), "~ group_", groups, method = method))
   write_fixture(fa$get_missing(), paste0("features_", method, "_missing"))
@@ -166,9 +187,25 @@ for (method in c("lm", "limma")) {
 both <- features
 both$abundance[both$protein_Id == proteins[4] & !is.na(both$abundance)] <- 9
 both$abundance[both$protein_Id == proteins[9]] <- NA
-cases$zero_and_absent <- run_edge("zero_and_absent", both, edge$config, "~ group_", groups, runs = default_runs)
+cases$zero_and_absent <- run_edge("zero_and_absent", both, edge$config, "~ group_", groups,
+                                  runs = c(default_runs, impute_runs, impute_option_runs["limma_impute_options"]))
+# proteins missing a group keep three values, one residual df: they lend nothing, so all donors have the same
+# coefficients, which the borrowed covariance needs
+same_coefficients <- base
+kept <- c(A = 2, B = 0, Ctrl = 1)[as.character(base$group_)]
+same_coefficients$abundance[base$protein_Id %in% proteins[4:7] & replicate_nr > kept] <- NA
+cases$same_coefficients <- run_edge(
+  "same_coefficients", same_coefficients, edge$config, "~ group_", groups,
+  runs = c(impute_runs["rescue"], impute_option_runs[c("rescue_vcov", "detection_options")])
+)
+# the same data without rows for the missing values: the limit of detection counts the rows of a group
+cases$rows_absent <- run_edge("rows_absent", features[!is.na(features$abundance), ], edge$config, "~ group_", groups,
+                              runs = impute_runs[c("rescue", "detection", "limma_impute")])
+# nothing missing: no value to enter, and a detection curve could not be fitted
+complete <- base[!base$protein_Id %in% base$protein_Id[is.na(base$abundance)], ]
+cases$complete <- run_edge("complete", complete, edge$config, "~ group_", groups,
+                           runs = impute_runs[c("rescue", "detection", "posterior", "limma_impute")])
 # one replicate per group: limma has estimates without tests, limpa tests with the imputed values
-replicate_nr <- ave(seq_len(nrow(base)), base$protein_Id, base$group_, FUN = seq_along)
 one_replicate <- base
 one_replicate$abundance[replicate_nr > 1] <- NA
 write_fixture(one_replicate, "one_replicate_input")
@@ -207,7 +244,8 @@ write_fixture(limpa_proteins$data_long(), "limpa_proteins")
 write_fixture(peptide_input$get_aggregator("limpa", impute_only = TRUE)$aggregate()$data_long(), "limpa_peptides")
 cases$limpa_proteins <- list(config = config_json(limpa_proteins$get_config()), modelstr = "~ group_",
                              contrasts = as.list(peptide_contrasts), input = "limpa_proteins")
-run_methods("limpa_proteins", limpa_proteins, "~ group_", peptide_contrasts, list(limpa = "limpa", limma = "limma"))
+run_methods("limpa_proteins", limpa_proteins, "~ group_", peptide_contrasts, 
+            c(list(limpa = "limpa", limma = "limma"), impute_runs[c("rescue", "posterior", "limma_impute", "limma_voom_impute")]))
 run_methods("peptide", peptide_input, "~ group_", peptide_contrasts, list(limpa_nested = "limpa_nested"))
 
 writeLines(toJSON(cases, auto_unbox = TRUE, pretty = TRUE), file.path(out, "cases.json"))
@@ -257,6 +295,13 @@ data_cases <- list(
   not_aggregated_limma = function() fit(as.data.frame(peptides$data), config = peptides$config, method = "limma"),
   aggregated_limpa_nested = function() fit(method = "limpa_nested"),
   missing_count_limpa = function() fit(changed("nrPeptides", observed[1], NA), method = "limpa"),
+  no_donors_lm_impute = function() fit(one_replicate, method = "lm_impute"),
+  no_donors_limma_impute = function() fit(one_replicate, method = "limma_impute"),
+  infinite_lod = function() fit(method = list(name = "lm_impute", lod = Inf)),
+  unknown_lod_weight = function() fit(method = list(name = "lm_impute", lod_weight = "none")),
+  unknown_borrow_method = function() fit(method = list(name = "lm_impute", borrow_method = "none")),
+  unknown_df_method = function() fit(method = list(name = "limma_impute", df_method = "none")),
+  not_aggregated_lm_impute = function() fit(as.data.frame(peptides$data), config = peptides$config, method = "lm_impute"),
   aggregate_proteins_limpa = function() LFQData$new(base, edge$config)$get_aggregator("limpa")$aggregate()
 )
 message_of <- function(case, run) {

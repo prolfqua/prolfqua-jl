@@ -1,53 +1,91 @@
 # Wald contrasts and their empirical-Bayes moderation -----
 
-const CONTRAST_COLUMNS = ["estimate", "avg_abundance", "sigma", "df", "std.error", "statistic", "p.value",
-                          "conf.low", "conf.high"]
+"Wald test of one linear function of the coefficients of `fit`; NaN where the fit does not determine it."
+struct WaldTest
+    fit::FeatureFit
+    estimate::Float64
+    std_error::Float64
+    statistic::Float64
+    p_value::Float64
+    conf_low::Float64
+    conf_high::Float64
+    lod_variance::Float64
+end
+
+"The variance `l'Cl` of a linear function `l`, from the coefficients with a weight in `l` only; 0 without a covariance."
+function function_variance(l::Vector{Float64}, C::Matrix{Float64})
+    used = findall(v -> abs(v) > sqrt(eps()), l)
+    dot(l[used], C[used, used] * l[used])
+end
+function_variance(::Vector{Float64}, ::Nothing) = 0.0
+
+"""
+Wald tests of the rows of `linfct`, the first half of them contrasts and the second half their average abundances. No
+test for functions the fit cannot estimate, without residual degrees of freedom, and for contrasts that do not depend on
+any observed value because all values behind them were entered.
+"""
+function wald_tests(linfct::Matrix{Float64}, fit::FeatureFit; confint::Float64 = 0.95)
+    known = estimable(linfct, fit)
+    if fit.sensitivity !== nothing
+        change = linfct * fit.sensitivity
+        for k in 1:(size(linfct, 1)÷2)
+            all(v -> abs(v) <= sqrt(eps()), view(change, k, :)) && (known[k] = false)
+        end
+    end
+    tested = fit.df_residual > 0
+    q = tested ? t_quantile(confint, fit.df_residual) : NaN
+    map(axes(linfct, 1)) do k
+        l = linfct[k, :]
+        estimate = known[k] ? dot(l, fit.coefficients) : NaN
+        se = known[k] && tested ? sqrt(fit.scale * dot(l, fit.cov_unscaled * l)) : NaN
+        t = estimate / se
+        WaldTest(fit, estimate, se, t, two_sided_p(t, fit.df_residual), estimate - q * se, estimate + q * se,
+                 function_variance(l, fit.lod_covariance))
+    end
+end
+
+"The tests of feature `i`; `functions(design)` are the linear functions a design expresses."
+feature_tests(fitted::FittedFeatures, i::Int, functions) =
+    wald_tests(functions(something(fitted.designs[i])).linfct, something(fitted.fits[i]))
 
 """
 Wald tests of `contrasts` per fitted feature (R's `ContrastsMatrixLM`): one row per feature and contrast its design
 expresses, with `avg_abundance`, the residual `sigma` and `df`, and NaN statistics where the contrast is not
 estimable or the residual variance is zero.
 """
-function wald_contrasts(fitted, contrasts::Vector{Pair{String,String}}; confint::Float64 = 0.95)
-    linfcts = Dict{String,Any}()
-    rows = Dict{String,Vector}(c => Float64[] for c in CONTRAST_COLUMNS)
+function wald_contrasts(fitted, contrasts::Vector{Pair{String,String}})
+    known = IdDict{SampleDesign,@NamedTuple{names::Vector{String}, linfct::Matrix{Float64}}}()
+    functions(design::SampleDesign) =
+        get!(() -> contrast_linfct(design.design, fitted.predictors, contrasts), known, design)
     feature_row = Int[]
     contrast = String[]
-    for (i, entry) in enumerate(fitted.fits)
-        entry === nothing && continue
-        fit, key = entry
-        L = get!(linfcts, key) do
-            contrast_linfct(fitted.designs[key].design, fitted.predictors, contrasts)
-        end
-        n = length(L.names) ÷ 2
-        ok = estimable(L.linfct, fit)
-        estimate = L.linfct * fit.coefficients
-        se = [sqrt(fit.scale * dot(L.linfct[k, :], fit.cov_unscaled * L.linfct[k, :])) for k in 1:2n]
-        tested = fit.df_residual > 0
-        q = tested ? t_quantile(confint, fit.df_residual) : NaN
-        for k in 1:n
-            e = ok[k] ? estimate[k] : NaN
-            s = (ok[k] && tested) ? se[k] : NaN
-            t = e / s
-            push!(feature_row, i)
-            push!(contrast, L.names[k])
-            push!(rows["estimate"], e)
-            push!(rows["avg_abundance"], ok[n+k] ? estimate[n+k] : NaN)
-            push!(rows["sigma"], fit.sigma)
-            push!(rows["df"], fit.df_residual)
-            push!(rows["std.error"], s)
-            push!(rows["statistic"], t)
-            push!(rows["p.value"], two_sided_p(t, fit.df_residual))
-            push!(rows["conf.low"], e - q * s)
-            push!(rows["conf.high"], e + q * s)
-        end
+    tests = WaldTest[]
+    avg_abundance = Float64[]
+    for (i, design) in enumerate(fitted.designs)
+        design === nothing && continue
+        own = feature_tests(fitted, i, functions)
+        n = length(own) ÷ 2
+        append!(feature_row, fill(i, n))
+        append!(contrast, functions(design).names[1:n])
+        append!(tests, own[1:n])
+        append!(avg_abundance, [t.estimate for t in own[(n+1):end]])
     end
     result = fitted.keys[feature_row, :]
     result[!, "contrast"] = contrast
-    for c in CONTRAST_COLUMNS
-        result[!, c] = Float64.(rows[c])
-    end
-    na_zero_variance!(result, zero_variance.(result.sigma, result.avg_abundance), names(fitted.keys))
+    result[!, "estimate"] = [t.estimate for t in tests]
+    result[!, "avg_abundance"] = avg_abundance
+    result[!, "sigma"] = [t.fit.sigma for t in tests]
+    result[!, "df"] = [t.fit.df_residual for t in tests]
+    result[!, "std.error"] = [t.std_error for t in tests]
+    result[!, "statistic"] = [t.statistic for t in tests]
+    result[!, "p.value"] = [t.p_value for t in tests]
+    result[!, "conf.low"] = [t.conf_low for t in tests]
+    result[!, "conf.high"] = [t.conf_high for t in tests]
+    result[!, "lod.variance"] = [t.lod_variance for t in tests]
+    result[!, "sigma_borrowed"] = [t.fit.sigma_borrowed for t in tests]
+    result[!, "lod_weight_sum"] = [t.fit.lod_weight_sum for t in tests]
+    result[!, "estimate_type"] = [t.fit.lod_imputed ? "lod_imputed" : "observed" for t in tests]
+    na_zero_variance!(result, zero_variance.(result.sigma, avg_abundance), names(fitted.keys))
 end
 
 "A residual standard deviation that is rounding noise at this response `level` (R's `.zero_residual_variance`)."
@@ -84,7 +122,9 @@ end
 
 """
 Empirical-Bayes moderation of Wald contrasts per contrast (R's `ContrastsModerated`): residual variances squeezed
-with `squeeze_var`, standard errors rescaled to the posterior variance, df increased by the prior df.
+with `squeeze_var`, standard errors rescaled to the posterior variance, df increased by the prior df. The variance from
+the unknown level of values entered at the limit of detection is not a residual variance and is not rescaled; a borrowed
+sigma has no degrees of freedom of its own and stays out of the prior.
 """
 function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95)
     result = copy(result)
@@ -94,7 +134,8 @@ function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95)
     end
     for g in groupby(result, "contrast")
         sigma = g.sigma
-        df = g.df
+        df = ifelse.(g.sigma_borrowed, 0.0, g.df)
+        lod_variance = g[!, "lod.variance"]
         if all(isnan, sigma)
             var_post = fill(NaN, nrow(g))
             df_prior = NaN
@@ -104,7 +145,7 @@ function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95)
             df_prior = sq.df_prior
             isinf(df_prior) && (df_prior = mean(filter(!isnan, df)) * count(!isnan, sigma) / 10)
         end
-        se = sqrt.(g[!, "std.error"] .^ 2 .* var_post ./ sigma .^ 2)
+        se = sqrt.((g[!, "std.error"] .^ 2 .- lod_variance) .* var_post ./ sigma .^ 2 .+ lod_variance)
         t = g.estimate ./ se
         df_total = df .+ df_prior
         q = [t_quantile(confint, d) for d in df_total]
@@ -118,10 +159,10 @@ function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95)
     end
     out = select(result, names(result)[1:findfirst(==("contrast"), names(result))::Int],
                  "estimate", "avg_abundance",
-                 "std.error" => "std.error.unmoderated", "df" => "df.unmoderated",
+                 "std.error" => "std.error.unmoderated", "df" => "df.unmoderated", "lod_weight_sum",
                  "std.error.moderated" => "std.error", "statistic.moderated" => "statistic",
                  "df.moderated" => "df", "p.value.moderated" => "p.value",
                  "conf.low.moderated" => "conf.low", "conf.high.moderated" => "conf.high",
-                 "sigma.moderated" => "sigma")
+                 "sigma.moderated" => "sigma", "estimate_type")
     adjust_p_values(out)
 end

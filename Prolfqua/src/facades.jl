@@ -5,16 +5,17 @@ abstract type AbstractFacade end
 
 """
 The checks before every fit (the `.setup` of R's facades), then the parsed formula and the cell grid of `lfq`. A `nested`
-method takes data with a hierarchy level below the modelled feature, the others aggregated data.
+method takes data with a hierarchy level below the modelled feature, the others aggregated data. `factors` are further
+sample factors the method needs.
 """
 function model_input(lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}};
-                     nested::Bool = false)
+                     nested::Bool = false, factors::Vector{String} = String[])
     assert_model_input(lfq)
     nested ? assert_aggregatable(lfq) : assert_aggregated(lfq)
     formula = parse_formula(modelstr)
     assert_formula_columns(lfq, formula)
     assert_contrast_groups(lfq, contrasts)
-    grid = CellGrid(lfq, predictors(formula); keys = hierarchy_keys(lfq))
+    grid = CellGrid(lfq, union(predictors(formula), factors); keys = hierarchy_keys(lfq))
     assert_full_rank_design(formula, grid.annotation)
     formula, grid
 end
@@ -31,13 +32,18 @@ end
 
 function fit_contrasts(f::LMFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
     formula, grid = model_input(lfq, modelstr, contrasts)
-    fitted = fit_features(grid, formula, response(lfq), f.weights)
+    y = cells(grid, response(lfq))
+    w = something(weight_cells(grid, f.weights), ones(size(y)))
+    warn_negative_weights(grid, y, w)
+    select!(moderated_wald_contrasts(fit_features(grid, formula, y, w), contrasts, modelstr), Not("lod_weight_sum"))
+end
+
+"The moderated contrasts of per-feature fits."
+function moderated_wald_contrasts(fitted, contrasts::Vector{Pair{String,String}}, modelstr::AbstractString)
     assert_estimable_fit(fitted.fits)
     result = wald_contrasts(fitted, contrasts)
     nrow(result) == 0 && throw(ArgumentError("the model `$modelstr` has none of the groups the contrasts name"))
-    result = moderate_contrasts(result)
-    result[!, "estimate_type"] .= "observed"
-    result
+    moderate_contrasts(result)
 end
 
 const FACADE_REGISTRY = Dict{String,NamedTuple}()

@@ -104,7 +104,7 @@ end
 
 "Some feature has all coefficients and more than one residual degree of freedom (R's `.matrix_lm_complete_design`)."
 function assert_estimable_fit(fits)
-    fitted = [first(f) for f in fits if f !== nothing]
+    fitted = FeatureFit[f for f in fits if f !== nothing]
     isempty(fitted) && throw(ArgumentError("No feature has an lm fit, so there are no contrasts."))
     full = maximum(f.rank for f in fitted)
     any(f -> f.rank == full && f.df_residual > 1, fitted) ||

@@ -1,14 +1,23 @@
 # Per-feature weighted least squares, as R prolfqua's matrix fit of `lm` (ModelMatrixLM) -----
 
-"Least-squares fit of one feature in the form Wald contrasts need, with the null space of a rank-deficient design."
-struct FeatureFit
+"""
+Least-squares fit of one feature in the form Wald contrasts need, with the null space of a rank-deficient design. The
+covariance of the coefficients is `scale * cov_unscaled`. The keyword fields describe a fit with missing values entered
+or with a borrowed variance (`lm_impute`).
+"""
+Base.@kwdef struct FeatureFit
     coefficients::Vector{Float64}   # 0 for left-out columns
     cov_unscaled::Matrix{Float64}   # 0 rows and columns for left-out columns
     null_space::Matrix{Float64}     # p × (p - rank)
     sigma::Float64
     scale::Float64
-    df_residual::Int
+    df_residual::Float64
     rank::Int
+    sigma_borrowed::Bool = false
+    lod_covariance::Union{Nothing,Matrix{Float64}} = nothing   # part of the covariance from the unknown level of the LOD
+    sensitivity::Union{Nothing,Matrix{Float64}} = nothing      # change of the coefficients per observed value
+    lod_imputed::Bool = false
+    lod_weight_sum::Float64 = 0.0
 end
 
 "Fit one feature with `Limma.ls_fit`; observations with weight 0 are left out and do not count as df."
@@ -27,9 +36,9 @@ function feature_fit(X::Matrix{Float64}, y::Vector{Float64}, w::Vector{Float64})
         null_space[dropped, :] = Matrix(I, length(dropped), length(dropped))
         null_space[kept, :] = -ls_fit(Xu[:, kept], Xu[:, dropped], wu).coefficients
     end
-    df = count(used) - fit.rank
-    scale = sum(abs2, fit.effects[(fit.rank+1):end]) / df
-    FeatureFit(coefficients, cov_unscaled, null_space, sqrt(scale), scale, df, fit.rank)
+    df_residual = count(used) - fit.rank
+    scale = sum(abs2, fit.effects[(fit.rank+1):end]) / df_residual
+    FeatureFit(; coefficients, cov_unscaled, null_space, sigma = sqrt(scale), scale, df_residual, fit.rank)
 end
 
 "R's `.estimable_linfct`: rows of `linfct` orthogonal to the null space of the design."
@@ -38,39 +47,58 @@ function estimable(linfct::Matrix{Float64}, fit::FeatureFit; tol::Float64 = 1e-7
     vec(sum(abs.(linfct * fit.null_space); dims = 2) .<= tol .* max.(1, vec(sum(abs.(linfct); dims = 2))))
 end
 
-"""
-    fit_features(grid, formula, response, weights) -> (keys, fits, designs, predictors)
+"Design of the features observed in one set of factor levels: `X` has one row for each of the `samples` with these levels."
+struct SampleDesign
+    design::LevelDesign
+    X::Matrix{Float64}
+    samples::Vector{Int}
+end
 
-One least-squares fit per feature of `grid` on the samples it is observed in; a missing weight leaves the observation
-out. Features observed in one level of a predictor and features with a negative weight cannot be fitted and get
-`nothing`, as R's lm fails on them.
+ncoefficients(design::SampleDesign) = size(design.X, 2)
+
+"The fit and the design of every feature, `nothing` for features that cannot be fitted."
+struct FittedFeatures
+    keys::DataFrame
+    predictors::Vector{String}
+    fits::Vector{Union{Nothing,FeatureFit}}
+    designs::Vector{Union{Nothing,SampleDesign}}
+end
+
 """
-function fit_features(grid::CellGrid, formula::ModelFormula, response::String, weights::Union{Nothing,String})
+    fit_features(grid, formula, y, w) -> FittedFeatures
+
+One least-squares fit per feature on the samples it is observed in, with the features × samples matrices `y` and `w` of
+values and weights; a missing weight leaves the observation out. Features observed in one level of a predictor and
+features with a negative weight cannot be fitted, as R's lm fails on them.
+"""
+function fit_features(grid::CellGrid, formula::ModelFormula, y::Matrix{Float64}, w::Matrix{Float64})
     preds = predictors(formula)
     annotation = grid.annotation
-    Y = cells(grid, response)
-    W = weights === nothing ? ones(size(Y)) : cells(grid, weights)
-
-    designs = Dict{String,Any}()
-    fits = Vector{Union{Nothing,Tuple{FeatureFit,String}}}(nothing, size(Y, 1))
-    negative = Int[]
-    for i in axes(Y, 1)
-        observed = .!isnan.(Y[i, :]) .& .!isnan.(W[i, :])
-        any(observed) || continue
-        any(<(0), W[i, observed]) && (push!(negative, i); continue)
+    known = Dict{String,Union{Nothing,SampleDesign}}()
+    fits = Vector{Union{Nothing,FeatureFit}}(nothing, size(y, 1))
+    designs = Vector{Union{Nothing,SampleDesign}}(nothing, size(y, 1))
+    for i in axes(y, 1)
+        observed = .!isnan.(y[i, :]) .& .!isnan.(w[i, :])
+        (any(observed) && !any(<(0), w[i, observed])) || continue
         seen = Dict(p => Set(annotation[observed, p]) for p in preds)
         key = join([join(sort(collect(seen[p])), "\r") for p in preds], "|")
-        design = get!(designs, key) do
+        design = get!(known, key) do
             within = [all(annotation[s, p] in seen[p] for p in preds) for s in 1:nrow(annotation)]
             d = level_design(formula, annotation[within, :])
-            d === nothing ? nothing : (design = d, X = model_matrix(d, annotation[within, :]), samples = findall(within))
+            d === nothing ? nothing : SampleDesign(d, model_matrix(d, annotation[within, :]), findall(within))
         end
         design === nothing && continue
         rows = findall(observed[design.samples])
         columns = design.samples[rows]
-        fits[i] = (feature_fit(design.X[rows, :], Y[i, columns], W[i, columns]), key)
+        fits[i] = feature_fit(design.X[rows, :], y[i, columns], w[i, columns])
+        designs[i] = design
     end
-    isempty(negative) || @warn "$(length(negative)) features with a negative weight cannot be fitted, e.g. " *
-                               examples(key_ids(grid.keys[negative, :], names(grid.keys)))
-    (keys = grid.keys, fits = fits, designs = designs, predictors = preds)
+    FittedFeatures(grid.keys, preds, fits, designs)
+end
+
+"One warning for the features whose observed values have a negative weight."
+function warn_negative_weights(grid::CellGrid, y::Matrix{Float64}, w::Matrix{Float64})
+    negative = [any(j -> !isnan(y[i, j]) && w[i, j] < 0, axes(y, 2)) for i in axes(y, 1)]
+    any(negative) && @warn "$(count(negative)) features with a negative weight cannot be fitted, e.g. " *
+                           examples(key_ids(grid.keys[negative, :], names(grid.keys)))
 end

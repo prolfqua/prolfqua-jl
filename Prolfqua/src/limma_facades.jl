@@ -1,4 +1,4 @@
-# Methods on Prolfqua.Limma and Prolfqua.Limpa: limma, limma_voom, limpa, limpa_nested -----
+# Methods on Prolfqua.Limma and Prolfqua.Limpa: limma, limma_voom, both with imputation, limpa, limpa_nested -----
 
 """
     LimmaFacade(weights, trend, robust)
@@ -26,6 +26,23 @@ struct LimmaVoomFacade <: AbstractFacade
 end
 
 """
+    LimmaImputeFacade(method, lod, df_method)
+
+`LimmaFacade` or `LimmaVoomFacade` that refits the proteins with an empty group with all their missing values at the
+limit of detection (R prolfqua methods `"limma_impute"` and `"limma_voom_impute"`). A value with weight 0 or without
+weight is missing. The refits borrow the median residual standard deviation of the other proteins, which gives no degrees
+of freedom to the moderation. The unknown level of the values at the LOD adds to the variance of their contrasts.
+
+- `lod`: limit of detection, `nothing` to estimate it
+- `df_method`: `"observed"` keeps a refit's own residual degrees of freedom, at least 1; `"borrowed"` takes the median
+"""
+struct LimmaImputeFacade <: AbstractFacade
+    method::Union{LimmaFacade,LimmaVoomFacade}
+    lod::Union{Nothing,Float64}
+    df_method::String
+end
+
+"""
     LimpaFacade(nested, span, trend, robust)
 
 limpa's linear model, which counts imputed values as unobserved (R prolfqua methods `"limpa"` and `"limpa_nested"`).
@@ -40,21 +57,51 @@ struct LimpaFacade <: AbstractFacade
     robust::Bool
 end
 
-function fit_contrasts(f::LimmaFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
-    model = model_design(model_input(lfq, modelstr, contrasts)..., contrasts)
-    y = cells(model.grid, response(lfq))
-    weights = weight_cells(model.grid, f.weights)
-    fit = Limma.lm_fit(y, model.X; weights)
-    limma_contrasts(fit, y, weights, model; f.trend, f.robust)
-end
-
-function fit_contrasts(f::LimmaVoomFacade, lfq::LFQData, modelstr::AbstractString,
+function fit_contrasts(f::Union{LimmaFacade,LimmaVoomFacade}, lfq::LFQData, modelstr::AbstractString,
                        contrasts::Vector{Pair{String,String}})
     model = model_design(model_input(lfq, modelstr, contrasts)..., contrasts)
     y = cells(model.grid, response(lfq))
-    weights = voom_weights(y, model.X, weight_cells(model.grid, f.weights), f.span)
-    fit = Limma.lm_fit(y, model.X; weights)
+    fit, weights = matrix_fit(f, y, model.X, weight_cells(model.grid, f.weights))
     limma_contrasts(fit, y, weights, model; f.trend, f.robust)
+end
+
+"The limma fit of all features and the weights it used."
+matrix_fit(::LimmaFacade, y::Matrix{Float64}, X::Matrix{Float64}, weights) = Limma.lm_fit(y, X; weights), weights
+
+function matrix_fit(f::LimmaVoomFacade, y::Matrix{Float64}, X::Matrix{Float64}, weights)
+    precision = voom_weights(y, X, weights, f.span)
+    Limma.lm_fit(y, X; weights = precision), precision
+end
+
+function fit_contrasts(f::LimmaImputeFacade, lfq::LFQData, modelstr::AbstractString,
+                       contrasts::Vector{Pair{String,String}})
+    formula, grid = model_input(lfq, modelstr, contrasts; factors = relevant_factor_keys(lfq))
+    model = model_design(formula, grid, contrasts)
+    data = ImputeData(grid, formula, lfq, f.method.weights)
+    weighted = f.method.weights !== nothing
+    fit, weights = matrix_fit(f.method, data.y, model.X, weighted ? data.w : nothing)
+    refit = vec(any(isnan, fit.coefficients; dims = 2))
+    any(refit) || return limma_contrasts(fit, data.y, weights, model; f.method.trend, f.method.robust)
+
+    donors = findall(.!refit .& isfinite.(fit.sigma) .& (fit.sigma .> 0) .& (fit.df_residual .> 1))
+    borrowed = lent_variance(fit.sigma[donors], fit.df_residual[donors], f.df_method)
+    lod = limit_of_detection(data, f.lod)
+    missing_cells = isnan.(data.y)
+    lod_fit, lod_weights = matrix_fit(f.method, ifelse.(missing_cells, lod.lod, data.y), model.X,
+                                      weighted ? ifelse.(missing_cells, data.typical, data.w) : nothing)
+    # change of the coefficients per unit of the LOD
+    shift = Limma.lm_fit(Float64.(missing_cells .& refit), model.X; weights = lod_weights).coefficients
+    lod_variance = (lod.tau .* shift * permutedims(model.linfct[1:length(model.contrasts), :])) .^ 2
+    lod_variance[.!refit, :] .= 0
+
+    n_observed = vec(count(.!missing_cells; dims = 2))
+    own_df = df_residual.(Ref(borrowed), n_observed .- size(model.X, 2))
+    combined = Limma.MArrayLM(; fit.coefficients, fit.stdev_unscaled, sigma = ifelse.(refit, borrowed.sigma, fit.sigma),
+                              df_residual = ifelse.(refit, own_df, fit.df_residual),
+                              Amean = ifelse.(refit, something(lod_fit.Amean), something(fit.Amean)))
+    weights = weights === nothing ? nothing : ifelse.(refit, something(lod_weights), weights)
+    limma_contrasts(combined, ifelse.(missing_cells .& refit, lod.lod, data.y), weights, model; f.method.trend,
+                    f.method.robust, refit, lod_variance)
 end
 
 function fit_contrasts(f::LimpaFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
@@ -86,8 +133,6 @@ function model_design(formula::ModelFormula, grid::CellGrid, contrasts::Vector{P
     (grid = grid, X = model_matrix(design, grid.annotation), linfct = functions.linfct, contrasts = first.(contrasts))
 end
 
-weight_cells(grid::CellGrid, column::Union{Nothing,String}) = column === nothing ? nothing : cells(grid, column)
-
 """
 Precision weights of R prolfqua's `limma_voom`: 1 / variance at the fitted value of each cell, from the lowess trend of
 the square-root residual standard deviation against the mean, times the given `weights`. Unlike `Limma.vooma` it takes
@@ -109,10 +154,12 @@ end
 """
 Moderated contrasts of a limma fit (R prolfqua's `ContrastsLimma`): estimates and unscaled standard deviations from each
 feature's own observations, `Limma.ebayes` for the variances. Features without residual variance stay out of the prior;
-when no feature has any variance, the tests are unmoderated.
+when no feature has any variance, the tests are unmoderated. The features `refit` with a borrowed variance add no degrees
+of freedom, and their `lod_variance` (features × contrasts) is added after the moderation.
 """
 function limma_contrasts(fit::Limma.MArrayLM, y::Matrix{Float64}, weights::Union{Nothing,Matrix{Float64}}, model;
-                         trend::Bool, robust::Bool)
+                         trend::Bool, robust::Bool, refit::AbstractVector{Bool} = falses(size(y, 1)),
+                         lod_variance::Matrix{Float64} = zeros(size(y, 1), length(model.contrasts)))
     own = own_contrasts(y, model.X, weights === nothing ? ones(size(y)) : weights, model.linfct)
     n = length(model.contrasts)
     estimate, unscaled = own.estimate[:, 1:n], own.stdev_unscaled[:, 1:n]
@@ -122,16 +169,17 @@ function limma_contrasts(fit::Limma.MArrayLM, y::Matrix{Float64}, weights::Union
     if any(.!zero .& .!isnan.(fit.sigma))
         moderated = Limma.ebayes(Limma.MArrayLM(coefficients = estimate, stdev_unscaled = unscaled,
                                                 sigma = ifelse.(zero, NaN, fit.sigma),
-                                                df_residual = ifelse.(zero, 0.0, fit.df_residual), Amean = level);
+                                                df_residual = ifelse.(zero .| refit, 0.0, fit.df_residual), Amean = level);
                                  trend, robust)
         sigma, df = sqrt.(something(moderated.s2_post)), something(moderated.df_total)
     end
-    se = sigma .* unscaled
+    with_lod(se) = sqrt.(se .^ 2 .+ lod_variance)
+    se = with_lod(sigma .* unscaled)
     statistic = estimate ./ se
     margin = t_quantile.(0.95, df) .* se
     result = repeat(model.grid.keys, n)
     result[!, "contrast"] = repeat(model.contrasts; inner = size(y, 1))
-    for (name, values) in ["estimate" => estimate, "std.error.unmoderated" => fit.sigma .* unscaled,
+    for (name, values) in ["estimate" => estimate, "std.error.unmoderated" => with_lod(fit.sigma .* unscaled),
                            "df.unmoderated" => repeat(fit.df_residual, 1, n), "std.error" => se,
                            "statistic" => statistic, "p.value" => two_sided_p.(statistic, df),
                            "sigma" => repeat(sigma, 1, n), "df" => repeat(df, 1, n),
@@ -141,7 +189,7 @@ function limma_contrasts(fit::Limma.MArrayLM, y::Matrix{Float64}, weights::Union
     end
     na_zero_variance!(result, repeat(zero, n), names(model.grid.keys))
     result = select(adjust_p_values(result), names(model.grid.keys), "contrast", "estimate", "FDR", :)
-    result[!, "estimate_type"] .= "observed"
+    result[!, "estimate_type"] = repeat(ifelse.(refit, "lod_imputed", "observed"), n)
     result
 end
 
@@ -171,6 +219,20 @@ register_facade("limma", (lfq; weights = nr_children_col(lfq), trend = false, ro
 register_facade("limma_voom", (lfq; weights = nr_children_col(lfq), span = 0.5, trend = false, robust = false) ->
                                   LimmaVoomFacade(weights, span, trend, robust);
                 params = (weights = "nr_children_col(lfqdata)", span = 0.5, trend = false, robust = false))
+register_facade("limma_impute",
+                (lfq; weights = nr_children_col(lfq), lod = nothing, df_method = "observed", trend = false,
+                 robust = false) ->
+                    LimmaImputeFacade(LimmaFacade(weights, trend, robust), checked_lod(lod),
+                                      checked_option("df_method", df_method, ("observed", "borrowed")));
+                params = (weights = "nr_children_col(lfqdata)", lod = nothing, df_method = "observed", trend = false,
+                          robust = false))
+register_facade("limma_voom_impute",
+                (lfq; weights = nr_children_col(lfq), lod = nothing, df_method = "observed", span = 0.5, trend = false,
+                 robust = false) ->
+                    LimmaImputeFacade(LimmaVoomFacade(weights, span, trend, robust), checked_lod(lod),
+                                      checked_option("df_method", df_method, ("observed", "borrowed")));
+                params = (weights = "nr_children_col(lfqdata)", lod = nothing, df_method = "observed", span = 0.5,
+                          trend = false, robust = false))
 for (name, nested) in ["limpa" => false, "limpa_nested" => true]
     register_facade(name, (lfq; span = nothing, trend = false, robust = false) -> LimpaFacade(nested, span, trend, robust);
                     params = (span = nothing, trend = false, robust = false))

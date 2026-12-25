@@ -44,3 +44,30 @@ function cells(grid::CellGrid, column::String)
     end
     matrix
 end
+
+weight_cells(grid::CellGrid, column::Union{Nothing,String}) = column === nothing ? nothing : cells(grid, column)
+
+"The cells with a row in the long table, observed or not."
+function present_cells(grid::CellGrid)
+    present = falses(nrow(grid.keys), nrow(grid.annotation))
+    for k in eachindex(grid.row)
+        present[grid.row[k], grid.column[k]] = true
+    end
+    present
+end
+
+"The level combination of `factors` each sample has, as a number; all samples have one level without factors."
+function level_index(annotation::DataFrame, factors::Vector{String})
+    isempty(factors) && return ones(Int, nrow(annotation))
+    levels = unite_keys(annotation, factors)
+    Vector{Int}(indexin(levels, unique(levels)))
+end
+
+"For each cell the sum of `values` over the samples of its feature with the same `level`."
+function level_sums(values::AbstractMatrix{<:Real}, level::Vector{Int})
+    totals = zeros(size(values, 1), maximum(level))
+    for j in axes(values, 2), i in axes(values, 1)
+        totals[i, level[j]] += values[i, j]
+    end
+    totals[:, level]
+end

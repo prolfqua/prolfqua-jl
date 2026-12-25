@@ -67,6 +67,68 @@
     }
   },
   {
+    "case": "protein",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "protein",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
     "case": "peptide",
     "run": "limma",
     "method": {
@@ -88,6 +150,14 @@
     }
   },
   {
+    "case": "peptide",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
     "case": "two_factor",
     "run": "limma",
     "method": {
@@ -106,6 +176,68 @@
     "run": "limpa",
     "method": {
       "name": "limpa"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "two_factor",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
     }
   },
   {
@@ -123,6 +255,68 @@
     }
   },
   {
+    "case": "weights",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "weights",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
     "case": "features",
     "run": "limma",
     "method": {
@@ -144,6 +338,125 @@
     }
   },
   {
+    "case": "features",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "features",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "features",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "features",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "features",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "features",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "features",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "features",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
+    "case": "features",
+    "run": "rescue_vcov",
+    "method": {
+      "name": "lm_impute",
+      "borrow_method": "vcov"
+    }
+  },
+  {
+    "case": "features",
+    "run": "rescue_borrowed",
+    "method": {
+      "name": "lm_impute",
+      "df_method": "borrowed",
+      "weights": null,
+      "lod": 14
+    }
+  },
+  {
+    "case": "features",
+    "run": "detection_options",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection",
+      "borrow_method": "vcov",
+      "df_method": "borrowed"
+    }
+  },
+  {
+    "case": "features",
+    "run": "posterior_options",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior",
+      "weights": null
+    }
+  },
+  {
+    "case": "features",
+    "run": "limma_impute_options",
+    "method": {
+      "name": "limma_impute",
+      "lod": 14,
+      "df_method": "borrowed",
+      "weights": null,
+      "trend": true
+    }
+  },
+  {
+    "case": "features",
+    "run": "limma_voom_impute_options",
+    "method": {
+      "name": "limma_voom_impute",
+      "span": 0.8,
+      "robust": true
+    }
+  },
+  {
     "case": "zero_and_absent",
     "run": "limma",
     "method": {
@@ -162,6 +475,159 @@
     "run": "limpa",
     "method": {
       "name": "limpa"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
+    "case": "zero_and_absent",
+    "run": "limma_impute_options",
+    "method": {
+      "name": "limma_impute",
+      "lod": 14,
+      "df_method": "borrowed",
+      "weights": null,
+      "trend": true
+    }
+  },
+  {
+    "case": "same_coefficients",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "same_coefficients",
+    "run": "rescue_vcov",
+    "method": {
+      "name": "lm_impute",
+      "borrow_method": "vcov"
+    }
+  },
+  {
+    "case": "same_coefficients",
+    "run": "detection_options",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection",
+      "borrow_method": "vcov",
+      "df_method": "borrowed"
+    }
+  },
+  {
+    "case": "rows_absent",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "rows_absent",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "rows_absent",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "complete",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "complete",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "complete",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "complete",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
     }
   },
   {
@@ -190,6 +656,36 @@
     "run": "limma",
     "method": {
       "name": "limma"
+    }
+  },
+  {
+    "case": "limpa_proteins",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "limpa_proteins",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "limpa_proteins",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "limpa_proteins",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
     }
   },
   {

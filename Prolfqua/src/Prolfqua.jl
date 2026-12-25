@@ -7,14 +7,14 @@ differential-expression contrasts. Results reproduce R prolfqua's columns and nu
 module Prolfqua
 
 using DataFrames
-using Distributions: TDist, ccdf, quantile
+using Distributions: Normal, TDist, ccdf, cdf, logcdf, logpdf, pdf, quantile
 using LinearAlgebra
 using Statistics: mean, median
 import StatsModels
 
 include("limma/Limma.jl")
-using .Limma: contrast_names, eval_contrast_expression, ls_fit, p_adjust, qr_rank_columns, squeeze_var,
-              tokenize_contrast
+using .Limma: contrast_names, eval_contrast_expression, log1pexp, ls_fit, p_adjust, plogis, qlogis, qr_rank_columns,
+              quantile7, r_mean, r_sum, squeeze_var, tokenize_contrast, vmmin
 include("limpa/Limpa.jl")
 
 include("utils.jl")
@@ -28,6 +28,9 @@ include("design.jl")
 include("lmfit.jl")
 include("contrasts.jl")
 include("facades.jl")
+include("lod.jl")
+include("detection.jl")
+include("lm_impute.jl")
 include("limma_facades.jl")
 
 export AnalysisConfiguration, LFQData
