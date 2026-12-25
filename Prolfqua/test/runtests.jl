@@ -122,4 +122,38 @@ end
     @test_throws ArgumentError build_contrast_analysis(lfq, "~ group_", ["a" => "group_A - group_Ctrl"];
                                                        method = (name = "lm", span = 0.5))
 end
+
+@testset "a method registered by another package" begin
+    mktempdir() do packages
+        # the package is precompiled, so only what its __init__ registers is there after loading
+        folder = joinpath(packages, "AddsMethod")
+        mkpath(joinpath(folder, "src"))
+        write(joinpath(folder, "Project.toml"), """
+              name = "AddsMethod"
+              uuid = "0b0e7a52-5f0c-4c0e-8a51-6f3c1f1d2a77"
+              version = "0.1.0"
+
+              [deps]
+              Prolfqua = "$(Base.PkgId(Prolfqua).uuid)"
+              """)
+        write(joinpath(folder, "src", "AddsMethod.jl"), """
+              module AddsMethod
+              using Prolfqua
+              __init__() = register_facade("added_lm", lfq -> Prolfqua.LMFacade(nothing))
+              end
+              """)
+        push!(LOAD_PATH, packages)
+        try
+            Base.require(Main, :AddsMethod)
+            lfq = LFQData(read_fixture("protein_input"), config_of(CASES["protein"]))
+            contrasts = ["a" => "group_A - group_Ctrl"]
+            fit(method) = select(get_contrasts(build_contrast_analysis(lfq, "~ group_", contrasts; method)), Not("model_name"))
+            # invokelatest: the package was loaded while this block runs
+            @test isequal(Base.invokelatest(fit, "added_lm"), fit((name = "lm", weights = nothing)))
+        finally
+            pop!(LOAD_PATH)
+            delete!(Prolfqua.FACADE_REGISTRY, "added_lm")
+        end
+    end
+end
 end

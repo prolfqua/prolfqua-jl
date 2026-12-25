@@ -22,10 +22,11 @@ end
     table = get_contrasts(build_contrast_analysis(lfq, CASES[run["case"]]["modelstr"], contrasts; method))
     r = read_fixture("$(run["case"])_$(run["run"])_contrasts")
     # limpa's protein values are optima, reproducible to about 1e-4 in R itself, and so is the detection curve of
-    # `posterior`; a protein without residual variance puts rounding noise into the trend of limma_voom
-    rtol = method.name == "limpa_nested" ? 1e-4 :
-           get(method, :lod_weight, "") == "posterior" ? 1e-5 :
-           startswith(method.name, "limma_voom") && run["case"] in ("features", "zero_and_absent") ? 1e-6 : 1e-8
+    # `posterior`
+    # `two_empty`: several floors p0 near 0 leave the likelihood flat; when its start values move by 1e-14, R's own
+    # estimates move by up to 8e-4 and its weight sums by 4e-3
+    rtol = method.name == "limpa_nested" ? 1e-4 : get(method, :lod_weight, "") != "posterior" ? 1e-8 :
+           run["case"] == "two_empty" ? 5e-3 : 1e-5
     keys = [relevant_hierarchy_keys(lfq); "contrast"]
     test_matches(table, r, keys, [RESULT_COLUMNS; intersect(["lod_weight_sum"], names(r))]; rtol)
     types = innerjoin(table, r; on = keys, renamecols = "" => "_r")
@@ -56,8 +57,7 @@ end
 end
 
 @testset "borrowed covariance without a coefficient of the borrower" begin
-    # all donors miss group B, the borrowers have one value per group: they borrow sigma. R leaves out the variance of
-    # the coefficient the donors lack and gets too small standard errors
+    # all donors miss group B, the borrowers have one value per group: they borrow sigma
     data = edge_data()
     proteins = unique(data.protein_Id)
     few = in.(data.protein_Id, Ref(proteins[1:10]))
@@ -84,17 +84,19 @@ end
     end
     @test_throws ArgumentError aggregate_lfqdata(peptides; method = "mean")
 
-    # proteins with one peptide each, which R's AggregateLimpa stops on: the values of the peptides
-    first_peptide = Dict(reverse(unique(tuple.(peptides.data.protein_Id, peptides.data.peptide_Id))))
-    single = peptides.data[[first_peptide[p] == q for (p, q) in zip(peptides.data.protein_Id, peptides.data.peptide_Id)], :]
-    single = LFQData(single, peptides.config)
+    # proteins with one peptide each: the values of the peptides
+    single = LFQData(read_fixture("one_peptide_input"), peptides.config)
     proteins = aggregate_lfqdata(single; method = "limpa")
     filled = aggregate_lfqdata(single; method = "limpa", impute_only = true)
+    keys = ["protein_Id", "sampleName"]
     @test hierarchy_keys(proteins) == ["protein_Id"]
-    test_matches(data_long(proteins), data_long(filled), ["protein_Id", "sampleName"], ["limpa", "limpa_se"])
+    test_matches(data_long(proteins), data_long(filled), keys, ["limpa", "limpa_se"])
+    test_matches(data_long(proteins), read_fixture("one_peptide_limpa"), keys, ["limpa", "limpa_se"]; rtol = 2e-4)
     # median polish leaves no standard errors behind
     polished = aggregate_lfqdata(aggregate_lfqdata(peptides; method = "limpa", impute_only = true))
     @test polished.config.opt_se === nothing
-    contrasts = contrasts_of(CASES["peptide"])
-    @test nrow(get_contrasts(build_contrast_analysis(polished, "~ group_", contrasts; method = "limpa"))) == 120
+    test_matches(data_long(polished), read_fixture("completed_medpolish"), keys, ["medpolish"]; rtol = 2e-4)
+    table = get_contrasts(build_contrast_analysis(polished, "~ group_", contrasts_of(CASES["peptide"]); method = "limpa"))
+    test_matches(table, read_fixture("completed_medpolish_limpa_contrasts"), ["protein_Id", "contrast"], ["estimate"];
+                 rtol = 1e-3)
 end

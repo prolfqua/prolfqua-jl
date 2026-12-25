@@ -14,6 +14,7 @@ function model_input(lfq::LFQData, modelstr::AbstractString, contrasts::Vector{P
     nested ? assert_aggregatable(lfq) : assert_aggregated(lfq)
     formula = parse_formula(modelstr)
     assert_formula_columns(lfq, formula)
+    assert_complete_columns(lfq, predictors(formula))
     assert_contrast_groups(lfq, contrasts)
     grid = CellGrid(lfq, union(predictors(formula), factors); keys = hierarchy_keys(lfq))
     assert_full_rank_design(formula, grid.annotation)
@@ -53,6 +54,17 @@ const FACADE_REGISTRY = Dict{String,NamedTuple}()
 
 Register a modelling method: `constructor(lfq; params...)` returns an `AbstractFacade`; `params` lists the method's
 parameters with their defaults (a function of the LFQData where the default depends on it).
+
+A package that adds a method registers it in its `__init__` function, which runs when the package is loaded:
+
+```julia
+module MyMethods
+using Prolfqua
+__init__() = register_facade("my_method", (lfq; span = 0.5) -> MyFacade(span); params = (span = 0.5,))
+end
+```
+
+At the top level of a module the call runs only while the package is precompiled, and the method is not there afterwards.
 """
 function register_facade(name::String, constructor; params::NamedTuple = NamedTuple())
     FACADE_REGISTRY[name] = (constructor = constructor, params = params)

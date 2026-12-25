@@ -209,9 +209,78 @@ cases$complete <- run_edge("complete", complete, edge$config, "~ group_", groups
 one_replicate <- base
 one_replicate$abundance[replicate_nr > 1] <- NA
 write_fixture(one_replicate, "one_replicate_input")
-run_methods("one_replicate", LFQData$new(one_replicate, edge$config), "~ group_", groups, default_runs[c("limma", "limpa")])
+run_methods("one_replicate", LFQData$new(one_replicate, edge$config), "~ group_", groups, default_runs)
 cases$one_replicate <- list(config = config_json(edge$config), modelstr = "~ group_", contrasts = as.list(groups),
                             input = "one_replicate_input")
+# proteins without two groups, and one never observed: a contrast of two empty groups has no observed value
+two_empty <- base
+two_empty$abundance[two_empty$protein_Id %in% proteins[4:6] & two_empty$group_ != "Ctrl"] <- NA
+two_empty$abundance[two_empty$protein_Id == proteins[9]] <- NA
+cases$two_empty <- run_edge("two_empty", two_empty, edge$config, "~ group_", c(A_vs_B = "group_A - group_B", groups),
+                            runs = c(default_runs[c("limma", "limma_voom")], impute_runs))
+# constant proteins at levels where rounding leaves a residual standard deviation of 0 or of about 1e-15
+constant <- base
+for (i in 1:12) {
+  constant$abundance[of_protein(i)] <- c(19.1, 20, 21.3, 23.7, 14.9, 17.3, 18.77, 22.2, 24.01, 15.55, 16.6, 25.123)[i]
+}
+cases$constant <- run_edge("constant", constant, edge$config, "~ group_", groups,
+                           runs = c(default_runs[c("limma", "limma_voom")], impute_runs))
+# no protein has residual variance: estimates without tests
+noiseless <- base
+noiseless$abundance <- 15 + match(base$protein_Id, proteins) / 7 + 0.3 * (base$group_ == "A")
+write_fixture(noiseless, "noiseless_input")
+cases$noiseless <- list(config = config_json(edge$config), modelstr = "~ group_", contrasts = as.list(groups),
+                        input = "noiseless_input")
+run_methods("noiseless", LFQData$new(noiseless, edge$config), "~ group_", groups, default_runs[c("limma", "limma_voom")])
+# every protein with more than one residual degree of freedom lacks group B: these lend no covariance for it
+no_donor <- base
+one_df <- base$protein_Id %in% proteins[36:40] & base$group_ == "Ctrl"
+donor <- base$protein_Id %in% proteins[1:30]
+no_donor$abundance[(donor & base$group_ == "B") | (!donor & replicate_nr > ifelse(one_df, 2, 1))] <- NA
+write_fixture(no_donor, "no_donor_input")
+cases$no_donor <- list(config = config_json(edge$config), modelstr = "~ group_", contrasts = as.list(groups),
+                       input = "no_donor_input")
+run_methods("no_donor", LFQData$new(no_donor, edge$config), "~ group_", groups,
+            c(impute_runs["rescue"], impute_option_runs["rescue_vcov"]))
+# two columns identify a feature: four sites share a protein
+sites <- features
+sites$site <- paste0("s", (match(features$protein_Id, proteins) - 1) %% 4)
+sites$protein_Id <- sprintf("P%02d", (match(features$protein_Id, proteins) - 1) %/% 4)
+site_config <- edge$config$clone(deep = TRUE)
+site_config$hierarchy <- list(protein_Id = "protein_Id", site = "site")
+site_config$hierarchy_depth <- 2
+cases$sites <- run_edge("sites", sites, site_config, "~ group_", groups, runs = c(default_runs, impute_runs))
+# weights from a column the configuration does not name
+own_weight <- base
+own_weight$my_weight <- with(own_weight, 1 + (match(protein_Id, proteins) * match(sampleName, unique(sampleName))) %% 7)
+cases$own_weight <- run_edge(
+  "own_weight", own_weight, edge$config, "~ group_", groups,
+  runs = lapply(
+    c(lm_weight = "lm", limma = "limma", limma_voom = "limma_voom", limma_impute = "limma_impute",
+      limma_voom_impute = "limma_voom_impute", rescue = "lm_impute"),
+    function(name) list(name = name, weights = "my_weight")
+  )
+)
+# a contrast of contrasts; one sample without missing values and one without observations
+chained <- c(groups, difference = "A_vs_Ctrl - B_vs_Ctrl")
+samples <- unique(base$sampleName)
+uneven <- base
+uneven$abundance[base$sampleName == samples[1] & is.na(base$abundance)] <- 18.5
+uneven$abundance[base$sampleName == samples[2]] <- NA
+cases$uneven <- run_edge("uneven", uneven, edge$config, "~ group_", chained, runs = c(default_runs[c("limma", "limma_voom")], impute_runs))
+# paired design
+paired <- base[base$group_ != "B", ]
+paired$subject <- paste0("S", replicate_nr[base$group_ != "B"])
+cases$paired <- run_edge("paired", paired, with_factors(edge$config, c("group_", "subject")), "~ group_ + subject",
+                         groups["A_vs_Ctrl"], runs = c(default_runs, impute_runs))
+# two factors, many proteins without a cell of the design
+sparse <- sim_lfq_data(level = "protein", design = "two_factor", n_proteins = 50, weight_missing = 0.6, seed = 9)
+cases$two_sparse <- run_edge(
+  "two_sparse", as.data.frame(sparse$data), sparse$config, "~ Treatment * Background",
+  c(main, interaction = paste("(`TreatmentB:BackgroundZ` - `TreatmentA:BackgroundZ`) -",
+                              "(`TreatmentB:BackgroundX` - `TreatmentA:BackgroundX`)")),
+  runs = c(default_runs, impute_runs)
+)
 
 # Raw intensities with zeros through log2; aggregation with a sample without observations, then robscale
 raw <- base
@@ -247,6 +316,16 @@ cases$limpa_proteins <- list(config = config_json(limpa_proteins$get_config()), 
 run_methods("limpa_proteins", limpa_proteins, "~ group_", peptide_contrasts, 
             c(list(limpa = "limpa", limma = "limma"), impute_runs[c("rescue", "posterior", "limma_impute", "limma_voom_impute")]))
 run_methods("peptide", peptide_input, "~ group_", peptide_contrasts, list(limpa_nested = "limpa_nested"))
+# one peptide per protein
+first_peptide <- !duplicated(peptide_input$data_long()[c("protein_Id", "sampleName")])
+one_peptide <- peptide_input$with_data(peptide_input$data_long()[first_peptide, ])
+write_fixture(one_peptide$data_long(), "one_peptide_input")
+write_fixture(suppressMessages(one_peptide$get_aggregator("limpa")$aggregate())$data_long(), "one_peptide_limpa")
+# median polish of the peptides limpa completed
+completed <- peptide_input$get_aggregator("limpa", impute_only = TRUE)$aggregate()$get_aggregator("medpolish")$aggregate()
+write_fixture(completed$data_long(), "completed_medpolish")
+completed_limpa <- build_contrast_analysis(completed, "~ group_", peptide_contrasts, method = "limpa")
+write_fixture(completed_limpa$get_contrasts(), "completed_medpolish_limpa_contrasts")
 
 writeLines(toJSON(cases, auto_unbox = TRUE, pretty = TRUE), file.path(out, "cases.json"))
 writeLines(toJSON(method_runs, auto_unbox = TRUE, pretty = TRUE, null = "null"), file.path(out, "methods.json"))
@@ -291,7 +370,6 @@ data_cases <- list(
   other_factor_limma = function() other_factor("limma"),
   other_factor_limma_voom = function() other_factor("limma_voom"),
   other_factor_limpa = function() other_factor("limpa"),
-  no_residual_df_limma_voom = function() fit(one_replicate, method = "limma_voom"),
   not_aggregated_limma = function() fit(as.data.frame(peptides$data), config = peptides$config, method = "limma"),
   aggregated_limpa_nested = function() fit(method = "limpa_nested"),
   missing_count_limpa = function() fit(changed("nrPeptides", observed[1], NA), method = "limpa"),
@@ -302,6 +380,14 @@ data_cases <- list(
   unknown_borrow_method = function() fit(method = list(name = "lm_impute", borrow_method = "none")),
   unknown_df_method = function() fit(method = list(name = "limma_impute", df_method = "none")),
   not_aggregated_lm_impute = function() fit(as.data.frame(peptides$data), config = peptides$config, method = "lm_impute"),
+  duplicate_contrast = function() fit(contrasts = c(x = groups[[1]], x = groups[[2]])),
+  average_contrast = function() fit(contrasts = c(x = groups[[1]], avg_x = groups[[2]])),
+  average_contrast_limma = function() fit(contrasts = c(x = groups[[1]], avg_x = groups[[2]]), method = "limma"),
+  two_files_medpolish = function() {
+    files <- as.data.frame(peptides$data)
+    files$sampleName[files$sampleName == unique(files$sampleName)[2]] <- files$sampleName[1]
+    LFQData$new(files, peptides$config)$get_aggregator("medpolish")$aggregate()
+  },
   aggregate_proteins_limpa = function() LFQData$new(base, edge$config)$get_aggregator("limpa")$aggregate()
 )
 message_of <- function(case, run) {

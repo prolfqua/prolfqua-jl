@@ -20,18 +20,22 @@ end
 function_variance(::Vector{Float64}, ::Nothing) = 0.0
 
 """
+Which rows of `linfct` are contrasts (the first half; the second half are average abundances) that do not depend on any
+observed value, from the change of the coefficients per unit of each observed value.
+"""
+function without_observed(linfct::Matrix{Float64}, change::Matrix{Float64})
+    effect = linfct * change
+    [k <= size(linfct, 1) ÷ 2 && all(v -> abs(v) <= sqrt(eps()), view(effect, k, :)) for k in axes(linfct, 1)]
+end
+
+"""
 Wald tests of the rows of `linfct`, the first half of them contrasts and the second half their average abundances. No
 test for functions the fit cannot estimate, without residual degrees of freedom, and for contrasts that do not depend on
 any observed value because all values behind them were entered.
 """
 function wald_tests(linfct::Matrix{Float64}, fit::FeatureFit; confint::Float64 = 0.95)
     known = estimable(linfct, fit)
-    if fit.sensitivity !== nothing
-        change = linfct * fit.sensitivity
-        for k in 1:(size(linfct, 1)÷2)
-            all(v -> abs(v) <= sqrt(eps()), view(change, k, :)) && (known[k] = false)
-        end
-    end
+    fit.sensitivity === nothing || (known .&= .!without_observed(linfct, fit.sensitivity))
     tested = fit.df_residual > 0
     q = tested ? t_quantile(confint, fit.df_residual) : NaN
     map(axes(linfct, 1)) do k

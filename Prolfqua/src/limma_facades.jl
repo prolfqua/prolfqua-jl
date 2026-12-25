@@ -29,9 +29,10 @@ end
     LimmaImputeFacade(method, lod, df_method)
 
 `LimmaFacade` or `LimmaVoomFacade` that refits the proteins with an empty group with all their missing values at the
-limit of detection (R prolfqua methods `"limma_impute"` and `"limma_voom_impute"`). A value with weight 0 or without
-weight is missing. The refits borrow the median residual standard deviation of the other proteins, which gives no degrees
-of freedom to the moderation. The unknown level of the values at the LOD adds to the variance of their contrasts.
+limit of detection (R prolfqua methods `"limma_impute"` and `"limma_voom_impute"`). A contrast that no observed value
+enters, e.g. of two empty groups, is not estimated. A value with weight 0 or without weight is missing. The refits
+borrow the median residual standard deviation of the other proteins, which gives no degrees of freedom to the
+moderation. The unknown level of the values at the LOD adds to the variance of their contrasts.
 
 - `lod`: limit of detection, `nothing` to estimate it
 - `df_method`: `"observed"` keeps a refit's own residual degrees of freedom, at least 1; `"borrowed"` takes the median
@@ -80,10 +81,12 @@ function fit_contrasts(f::LimmaImputeFacade, lfq::LFQData, modelstr::AbstractStr
     data = ImputeData(grid, formula, lfq, f.method.weights)
     weighted = f.method.weights !== nothing
     fit, weights = matrix_fit(f.method, data.y, model.X, weighted ? data.w : nothing)
-    refit = vec(any(isnan, fit.coefficients; dims = 2))
+    # a protein without any observation is not refit: all its values would be the LOD
+    refit = vec(any(isnan, fit.coefficients; dims = 2) .& any(!isnan, data.y; dims = 2))
     any(refit) || return limma_contrasts(fit, data.y, weights, model; f.method.trend, f.method.robust)
 
-    donors = findall(.!refit .& isfinite.(fit.sigma) .& (fit.sigma .> 0) .& (fit.df_residual .> 1))
+    donors = findall(.!any(isnan, fit.coefficients; dims = 2)[:, 1] .& isfinite.(fit.sigma) .&
+                     .!zero_variance.(fit.sigma, something(fit.Amean)) .& (fit.df_residual .> 1))
     borrowed = lent_variance(fit.sigma[donors], fit.df_residual[donors], f.df_method)
     lod = limit_of_detection(data, f.lod)
     missing_cells = isnan.(data.y)
@@ -101,7 +104,7 @@ function fit_contrasts(f::LimmaImputeFacade, lfq::LFQData, modelstr::AbstractStr
                               Amean = ifelse.(refit, something(lod_fit.Amean), something(fit.Amean)))
     weights = weights === nothing ? nothing : ifelse.(refit, something(lod_weights), weights)
     limma_contrasts(combined, ifelse.(missing_cells .& refit, lod.lod, data.y), weights, model; f.method.trend,
-                    f.method.robust, refit, lod_variance)
+                    f.method.robust, refit, lod_variance, entered = missing_cells .& refit)
 end
 
 function fit_contrasts(f::LimpaFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
@@ -136,15 +139,16 @@ end
 """
 Precision weights of R prolfqua's `limma_voom`: 1 / variance at the fitted value of each cell, from the lowess trend of
 the square-root residual standard deviation against the mean, times the given `weights`. Unlike `Limma.vooma` it takes
-missing values; features without residual degrees of freedom do not enter the trend.
+missing values; features without residual degrees of freedom or without residual variance do not enter the trend. With
+fewer than two features for a trend, the given `weights`.
 """
 function voom_weights(y::Matrix{Float64}, X::Matrix{Float64}, weights::Union{Nothing,Matrix{Float64}}, span::Float64)
     fit = Limma.lm_fit(y, X; weights)
     level = something(fit.Amean)
     root_sigma = sqrt.(fit.sigma)
-    known = isfinite.(root_sigma) .& isfinite.(level)
-    count(known) < 2 && throw(ArgumentError("limma_voom needs features with residual degrees of freedom"))
-    trend = Limma.lowess(level[known], root_sigma[known]; f = span)
+    in_trend = isfinite.(root_sigma) .& isfinite.(level) .& .!zero_variance.(fit.sigma, level)
+    count(in_trend) < 2 && return weights
+    trend = Limma.lowess(level[in_trend], root_sigma[in_trend]; f = span)
     # an empty group has no coefficient; with 0 the fitted values of the observed samples are still right
     fitted = replace(fit.coefficients, NaN => 0.0) * X'
     precision = 1 ./ Limma.approx_rule2(trend.x, trend.y, fitted; ordered = true) .^ 4
@@ -155,23 +159,29 @@ end
 Moderated contrasts of a limma fit (R prolfqua's `ContrastsLimma`): estimates and unscaled standard deviations from each
 feature's own observations, `Limma.ebayes` for the variances. Features without residual variance stay out of the prior;
 when no feature has any variance, the tests are unmoderated. The features `refit` with a borrowed variance add no degrees
-of freedom, and their `lod_variance` (features × contrasts) is added after the moderation.
+of freedom, and their `lod_variance` (features × contrasts) is added after the moderation; `entered` are their values at
+the LOD.
 """
 function limma_contrasts(fit::Limma.MArrayLM, y::Matrix{Float64}, weights::Union{Nothing,Matrix{Float64}}, model;
                          trend::Bool, robust::Bool, refit::AbstractVector{Bool} = falses(size(y, 1)),
-                         lod_variance::Matrix{Float64} = zeros(size(y, 1), length(model.contrasts)))
-    own = own_contrasts(y, model.X, weights === nothing ? ones(size(y)) : weights, model.linfct)
+                         lod_variance::Matrix{Float64} = zeros(size(y, 1), length(model.contrasts)),
+                         entered::BitMatrix = falses(size(y)))
+    own = own_contrasts(y, model.X, weights === nothing ? ones(size(y)) : weights, model.linfct, entered)
     n = length(model.contrasts)
     estimate, unscaled = own.estimate[:, 1:n], own.stdev_unscaled[:, 1:n]
     level = something(fit.Amean)
     zero = zero_variance.(fit.sigma, level)
     sigma, df = fit.sigma, fit.df_residual
     if any(.!zero .& .!isnan.(fit.sigma))
-        moderated = Limma.ebayes(Limma.MArrayLM(coefficients = estimate, stdev_unscaled = unscaled,
-                                                sigma = ifelse.(zero, NaN, fit.sigma),
-                                                df_residual = ifelse.(zero .| refit, 0.0, fit.df_residual), Amean = level);
-                                 trend, robust)
-        sigma, df = sqrt.(something(moderated.s2_post)), something(moderated.df_total)
+        # the variance trend needs the mean of every feature: one without any observation has none and stays out
+        rows = trend ? findall(isfinite, level) : collect(eachindex(level))
+        moderated = Limma.ebayes(Limma.MArrayLM(coefficients = estimate[rows, :], stdev_unscaled = unscaled[rows, :],
+                                                sigma = ifelse.(zero, NaN, fit.sigma)[rows],
+                                                df_residual = ifelse.(zero .| refit, 0.0, fit.df_residual)[rows],
+                                                Amean = level[rows]); trend, robust)
+        sigma, df = fill(NaN, length(level)), fill(NaN, length(level))
+        sigma[rows] = sqrt.(something(moderated.s2_post))
+        df[rows] = something(moderated.df_total)
     end
     with_lod(se) = sqrt.(se .^ 2 .+ lod_variance)
     se = with_lod(sigma .* unscaled)
@@ -195,16 +205,24 @@ end
 
 """
 The linear functions `linfct` of each feature's coefficients, features × functions, with their unscaled standard
-deviations; NaN where the observed samples (finite value, positive weight) do not determine them.
+deviations; NaN where the observed samples (finite value, positive weight) do not determine them, and for contrasts (the
+first half of the functions) that depend on `entered` values only.
 """
-function own_contrasts(y::Matrix{Float64}, X::Matrix{Float64}, weights::Matrix{Float64}, linfct::Matrix{Float64})
+function own_contrasts(y::Matrix{Float64}, X::Matrix{Float64}, weights::Matrix{Float64}, linfct::Matrix{Float64},
+                       entered::BitMatrix)
     estimate = fill(NaN, size(y, 1), size(linfct, 1))
     stdev_unscaled = copy(estimate)
     for i in axes(y, 1)
         used = [isfinite(y[i, j]) && isfinite(weights[i, j]) && weights[i, j] > 0 for j in axes(y, 2)]
         any(used) || continue
         fit = feature_fit(X[used, :], y[i, used], weights[i, used])
-        for k in findall(estimable(linfct, fit))
+        known = estimable(linfct, fit)
+        if any(view(entered, i, :))
+            # change of the coefficients per unit of each observed value
+            units = Matrix{Float64}(I, count(used), count(used))[:, .!entered[i, used]]
+            known .&= .!without_observed(linfct, ls_fit(X[used, :], units, weights[i, used]).coefficients)
+        end
+        for k in findall(known)
             l = linfct[k, :]
             estimate[i, k] = dot(l, fit.coefficients)
             stdev_unscaled[i, k] = sqrt(dot(l, fit.cov_unscaled, l))

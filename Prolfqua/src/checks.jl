@@ -26,11 +26,24 @@ function assert_model_input(lfq::LFQData)
         throw(ArgumentError("Response `$(response(lfq))` has $(length(nonfinite)) non-finite values (Inf, -Inf or " *
                             "NaN), e.g. $(examples(key_ids(data[nonfinite, :], relevant_hierarchy_keys(lfq)))). " *
                             "Remove or replace them before modelling; `missing` marks a missing observation."))
-    keys = unique(vcat(file_name(lfq), sample_name(lfq), factor_keys(lfq), hierarchy_keys(lfq)))
-    incomplete = filter(k -> any(ismissing, data[!, k]), keys)
+    assert_complete_columns(lfq, unique(vcat(file_name(lfq), sample_name(lfq), factor_keys(lfq), hierarchy_keys(lfq))))
+end
+
+"The key columns and the columns a model names have a value in every row."
+function assert_complete_columns(lfq::LFQData, columns::Vector{String})
+    incomplete = filter(c -> any(ismissing, lfq.data[!, c]), columns)
     isempty(incomplete) ||
-        throw(ArgumentError("Key columns contain missing values: $(quoted(incomplete)). " *
+        throw(ArgumentError("Key or model columns contain missing values: $(quoted(incomplete)). " *
                             "Every row needs hierarchy, factor and sample values."))
+end
+
+"A sample has one file: with two, an aggregated value would belong to neither."
+function assert_one_file_per_sample(lfq::LFQData)
+    files = unique(lfq.data[!, unique([sample_name(lfq), file_name(lfq)])])
+    repeated = unique(files[nonunique(files, sample_name(lfq)), sample_name(lfq)])
+    isempty(repeated) ||
+        throw(ArgumentError("aggregation needs one file per sample; several files have the `$(sample_name(lfq))` " *
+                            examples(string.(repeated))))
 end
 
 "A response on the log scale (R's `.assert_log_scale`)."
@@ -58,9 +71,14 @@ end
 
 """
 Contrasts name groups with observations (a factor followed by a level, `group_A`, or `a:b` of those) or earlier
-contrasts, and do not cancel (R's `.assert_contrast_groups`).
+contrasts, and do not cancel (R's `.assert_contrast_groups`). Their names are unique, and none is that of the average
+abundance of another contrast, `avg_` followed by its name.
 """
 function assert_contrast_groups(lfq::LFQData, contrasts::Vector{Pair{String,String}})
+    clashing = filter(n -> count(==(n), first.(contrasts)) > 1 || n in "avg_" .* first.(contrasts), first.(contrasts))
+    isempty(clashing) ||
+        throw(ArgumentError("contrasts must have unique names, none of them `avg_` followed by the name of another " *
+                            "contrast; not $(quoted(unique(clashing)))"))
     observed = .!ismissing.(lfq.data[!, response(lfq)])
     factors = factor_keys(lfq)
     with_data = Set(f * string(level) for f in factors for level in unique(lfq.data[observed, f]))

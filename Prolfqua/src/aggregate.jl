@@ -75,6 +75,7 @@ function aggregate_medpolish(lfq::LFQData; maxiter::Int = 10, eps::Float64 = 0.0
     keys = relevant_hierarchy_keys(lfq)
     assert_aggregatable(lfq)
     assert_model_input(lfq)
+    assert_one_file_per_sample(lfq)
     is_transformed(lfq) || @warn "medpolish works best with transformed intensities; use transform_lfqdata()."
     resp, sname, fname = response(lfq), sample_name(lfq), file_name(lfq)
     child = setdiff(hierarchy_keys(lfq), keys)
@@ -120,6 +121,7 @@ end
 function aggregate_limpa(lfq::LFQData; impute_only::Bool = false)
     impute_only || assert_aggregatable(lfq)
     assert_model_input(lfq)
+    assert_one_file_per_sample(lfq)
     sname, fname = sample_name(lfq), file_name(lfq)
     children = CellGrid(lfq, String[]; keys = hierarchy_keys(lfq))
     keys = impute_only ? hierarchy_keys(lfq) : relevant_hierarchy_keys(lfq)

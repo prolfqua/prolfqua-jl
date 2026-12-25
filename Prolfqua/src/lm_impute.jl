@@ -64,7 +64,7 @@ function fit_imputed(f::LMImputeFacade, data::ImputeData, lod::LimitOfDetection)
     needs = singular .| (sizes .< maximum(sizes))
     selected = [refits(f.detection, needs[i], any(isnan, view(data.y, i, :))) for i in 1:n]
 
-    sd = [fit === nothing ? NaN : fit.sigma / sqrt(w) for (fit, w) in zip(observed.fits, data.typical)]
+    sd = [typical_sd(observed.fits[i], data, i) for i in 1:n]
     weights = cell_weights(f.detection, data, predicted_cells(observed, size(data.y)), sd, lod)
     input = RefitInput(data, weights, selected)
     refit = fit_features(data.grid, data.formula, input.y, input.fit_weight)
@@ -109,6 +109,13 @@ function predicted_cells(fitted::FittedFeatures, dims::Tuple{Int,Int})
         x[i, design.samples] = design.X * fit.coefficients
     end
     x
+end
+
+"Standard deviation of a typical observation; 0, not rounding noise, for a constant response, and NaN without a fit."
+function typical_sd(fit::Union{Nothing,FeatureFit}, data::ImputeData, i::Int)
+    fit === nothing && return NaN
+    level = r_mean(filter(!isnan, data.y[i, :]))
+    zero_variance(fit.sigma, level) ? 0.0 : fit.sigma / sqrt(data.typical[i])
 end
 
 "The fit has all coefficients and residuals that are only rounding noise."

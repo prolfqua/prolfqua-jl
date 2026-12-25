@@ -16,7 +16,7 @@ attached base packages:
 [1] stats     graphics  grDevices utils     datasets  methods   base     
 
 other attached packages:
-[1] jsonlite_2.0.0  prolfqua_1.35.1
+[1] jsonlite_2.0.0  prolfqua_1.35.2
 
 loaded via a namespace (and not attached):
  [1] gtable_0.3.6        limma_3.68.5        dplyr_1.2.1        

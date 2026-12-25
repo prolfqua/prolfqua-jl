@@ -639,9 +639,571 @@
   },
   {
     "case": "one_replicate",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "one_replicate",
     "run": "limpa",
     "method": {
       "name": "limpa"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "two_empty",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "constant",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
+    "case": "noiseless",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "noiseless",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "no_donor",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "no_donor",
+    "run": "rescue_vcov",
+    "method": {
+      "name": "lm_impute",
+      "borrow_method": "vcov"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "sites",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
+    "case": "own_weight",
+    "run": "lm_weight",
+    "method": {
+      "name": "lm",
+      "weights": "my_weight"
+    }
+  },
+  {
+    "case": "own_weight",
+    "run": "limma",
+    "method": {
+      "name": "limma",
+      "weights": "my_weight"
+    }
+  },
+  {
+    "case": "own_weight",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom",
+      "weights": "my_weight"
+    }
+  },
+  {
+    "case": "own_weight",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute",
+      "weights": "my_weight"
+    }
+  },
+  {
+    "case": "own_weight",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute",
+      "weights": "my_weight"
+    }
+  },
+  {
+    "case": "own_weight",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "weights": "my_weight"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "uneven",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "paired",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "limma",
+    "method": {
+      "name": "limma"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "limma_voom",
+    "method": {
+      "name": "limma_voom"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "limpa",
+    "method": {
+      "name": "limpa"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "rescue",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "rescue_empty",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "rescue_empty"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "detection",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "detection_p0_sample",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "detection_p0_sample"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "tobit",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "tobit"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "posterior",
+    "method": {
+      "name": "lm_impute",
+      "lod_weight": "posterior"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "limma_impute",
+    "method": {
+      "name": "limma_impute"
+    }
+  },
+  {
+    "case": "two_sparse",
+    "run": "limma_voom_impute",
+    "method": {
+      "name": "limma_voom_impute"
     }
   },
   {

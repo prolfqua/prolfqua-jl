@@ -98,7 +98,7 @@ df_residual(borrowed::BorrowedVariance, own::Real) = borrowed.df === nothing ? m
 
 """
 Covariance of a borrower's coefficients `names`, whose own unscaled covariance is `own`. A borrower with a coefficient the
-donors lack takes their sigma (R leaves the variance of that coefficient out, so its standard errors are too small).
+donors lack takes their sigma.
 """
 function covariance(borrowed::BorrowedVariance, names::Vector{String}, own::Matrix{Float64})
     lent = borrowed.covariance

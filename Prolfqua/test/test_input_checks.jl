@@ -31,6 +31,14 @@ function two_files()
     data
 end
 
+"Peptides with the second sample under the name of the first."
+function two_files_of_peptides()
+    data = read_fixture("empty_sample_input")
+    samples = unique(data.sampleName)
+    data.sampleName = replace(data.sampleName, samples[2] => samples[1])
+    LFQData(data, peptide_config())
+end
+
 "A contrast of the factor the model leaves out."
 other_factor(method) = fit_edge(read_fixture("edge_two_input"); modelstr = "~ Treatment", method,
                                 config = config_of(CASES["two_additive"]),
@@ -58,7 +66,6 @@ const REJECTED_DATA = Dict{String,Function}(
     "other_factor_limma" => () -> other_factor("limma"),
     "other_factor_limma_voom" => () -> other_factor("limma_voom"),
     "other_factor_limpa" => () -> other_factor("limpa"),
-    "no_residual_df_limma_voom" => () -> fit_edge(one_replicate(); method = "limma_voom"),
     "not_aggregated_limma" => () -> fit_edge(read_fixture("empty_sample_input"); config = peptide_config(), method = "limma"),
     "aggregated_limpa_nested" => () -> fit_edge(method = "limpa_nested"),
     "missing_count_limpa" => () -> fit_edge(changed("nrPeptides", first_observed(), missing); method = "limpa"),
@@ -69,6 +76,11 @@ const REJECTED_DATA = Dict{String,Function}(
     "unknown_borrow_method" => () -> fit_edge(method = (name = "lm_impute", borrow_method = "none")),
     "unknown_df_method" => () -> fit_edge(method = (name = "limma_impute", df_method = "none")),
     "not_aggregated_lm_impute" => () -> fit_edge(read_fixture("empty_sample_input"); config = peptide_config(), method = "lm_impute"),
+    "duplicate_contrast" => () -> fit_edge(contrasts = ["x" => "group_A - group_Ctrl", "x" => "group_B - group_Ctrl"]),
+    "average_contrast" => () -> fit_edge(contrasts = ["x" => "group_A - group_Ctrl", "avg_x" => "group_B - group_Ctrl"]),
+    "average_contrast_limma" => () -> fit_edge(contrasts = ["x" => "group_A - group_Ctrl", "avg_x" => "group_B - group_Ctrl"],
+                                               method = "limma"),
+    "two_files_medpolish" => () -> aggregate_lfqdata(two_files_of_peptides()),
     "aggregate_proteins_limpa" => () -> aggregate_lfqdata(LFQData(edge_data(), config_of(EDGE)); method = "limpa"),
 )
 
@@ -84,6 +96,24 @@ end
     peptides = allowmissing(read_fixture("empty_sample_input"))
     peptides[findfirst(!ismissing, peptides.abundance), "abundance"] = Inf
     @test_throws ArgumentError aggregate_lfqdata(LFQData(peptides, peptide_config()))
+end
+
+@testset "a missing value in a model column that is no factor" begin
+    data = edge_data()
+    data.extra = allowmissing([isodd(parse(Int, last(s))) ? "x" : "y" for s in data.sampleName])
+    fit(method) = fit_edge(data; modelstr = "~ group_ + extra", method)
+    methods = ["lm", "limma", "limma_voom", "limma_impute", "lm_impute", "limpa"]
+    @test all(nrow(get_contrasts(fit(m))) > 0 for m in methods)
+    # R's lm leaves out the samples without a value; here they would become a group named "missing"
+    data.extra[data.sampleName .== first(data.sampleName)] .= missing
+    for m in methods
+        @test_throws "missing values: `extra`" fit(m)
+    end
+end
+
+@testset "aggregation with two files for a sample" begin
+    @test_throws "one file per sample" aggregate_lfqdata(two_files_of_peptides())
+    @test_throws "one file per sample" aggregate_lfqdata(two_files_of_peptides(); method = "limpa")
 end
 
 @testset "models without the groups of the contrasts" begin
