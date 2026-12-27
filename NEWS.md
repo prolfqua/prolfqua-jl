@@ -2,6 +2,9 @@
 
 ## prolfquapb 0.1.0
 
+- Compare log₂ fold changes and FDRs side by side for matched proteins or peptides in one contrast. Choose a pair when comparing three or more analyses.
+- Select a volcano point to locate its row or select a row to highlight its point. Table filters update the volcano.
+- The normalization heatmap shows up to 500 features ranked by raw CV. It clusters the normalized rows and samples, with a sample dendrogram and group colors above the matrix.
 - The bundled web app keeps displaying plots and result tables in open tabs after a server update replaces the previous web files.
 - Keep bounded binomial tests defined for fully detected proteins at zero dispersion. These proteins can now have a p-value of one where the R wrapper reports a missing value. This can change the number of tests used for FDR adjustment.
 - Stabilize confidence intervals and p-values for nested mixed models when the residual variance is close to zero.

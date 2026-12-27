@@ -91,40 +91,45 @@ function sample_pca(x)
     (; coords = collect.(eachrow(coords)), variance, features = length(complete))
 end
 
-# Complete linkage on at most 100 rows. Order the tighter cluster first, as in hclust.
-function heatmap_order(x)
-    n = size(x, 1)
-    members = [[i] for i in 1:n]
-    age = zeros(Int, n)
-    d = fill(Inf, n, n)
-    for j in 2:n, i in 1:j-1
-        d[i, j] = d[j, i] = sum(abs2, x[i, :] .- x[j, :])
-    end
-    for step in 1:n-1
-        j, i = Tuple(argmin(d))
-        if age[i] > age[j]
-            members[i] = [members[j]; members[i]]
-        else
-            append!(members[i], members[j])
+# stats::dist rescales each pair by the fraction of shared observations.
+# When a pair has no overlap, use the filled matrix for the entire axis.
+function abundance_tree(observed, imputed)
+    n, p = size(observed)
+    (n < 2 || p == 0) && return nothing
+    d = zeros(n, n)
+    function distances!(x)
+        for j in 2:n, i in 1:j-1
+            total, count = 0.0, 0
+            for k in axes(x, 2)
+                delta = x[i, k] - x[j, k]
+                if isfinite(delta)
+                    total += delta^2
+                    count += 1
+                end
+            end
+            iszero(count) && return false
+            d[i, j] = d[j, i] = sqrt(total / (count / p))
         end
-        age[i] = step
-        d[i, :] .= max.(d[i, :], d[j, :])
-        d[:, i] .= d[i, :]
-        d[j, :] .= Inf
-        d[:, j] .= Inf
+        true
     end
-    isempty(members) ? Int[] : first(members)
+    filled = !distances!(observed)
+    filled && distances!(imputed)
+    fit = Clustering.hclust(d; linkage = :complete, branchorder = :r)
+    (; order = fit.order, merge = collect.(eachrow(fit.merges)), height = fit.heights, filled)
 end
 
-function sample_views(x::Matrix{Float64}, sd, ids)
+function sample_views(x::Matrix{Float64}, raw, sd, ids)
     filled = copy(x)
     for column in eachcol(filled)
         limit = quantile(filter(isfinite, column), 0.01)
         replace!(column, NaN => limit)
     end
-    selected = findall(>(0), sd)
-    sort!(selected; by = i -> sd[i], rev = true)
-    selected = first(selected, 100)
+    # CV is defined on the raw intensity scale. Cluster normalized row z-scores.
+    stats = row_stats(raw)
+    cv = stats.sd ./ stats.means
+    selected = findall(i -> isfinite(cv[i]) && cv[i] > 0 && sd[i] > 0, eachindex(cv))
+    sort!(selected; by = i -> cv[i], rev = true)
+    selected = first(selected, 500)
     function scale_rows(matrix)
         subset = matrix[selected, :]
         stats = row_stats(subset)
@@ -132,8 +137,10 @@ function sample_views(x::Matrix{Float64}, sd, ids)
     end
     observed = scale_rows(x)
     imputed = scale_rows(filled)
-    order = heatmap_order(imputed)
-    rows(m) = [[isnan(v) ? nothing : round(v; digits = 3) for v in m[i, :]] for i in order]
-    (; features = ids[selected[order]], observed = rows(observed), imputed = rows(imputed),
+    tree = abundance_tree(observed, imputed)
+    rows(m) = [[isnan(v) ? nothing : round(v; digits = 3) for v in m[i, :]] for i in axes(m, 1)]
+    (; features = ids[selected], observed = rows(observed), imputed = rows(imputed),
+       rowOrder = isnothing(tree) ? collect(eachindex(selected)) : tree.order,
+       rowsFilled = !isnothing(tree) && tree.filled, columnTree = abundance_tree(observed', imputed'),
        pca = sample_pca(x), filledPca = sample_pca(filled), missing = vec(sum(isnan, x; dims = 1)))
 end

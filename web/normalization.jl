@@ -19,5 +19,5 @@ function normalization_preview(root::AbstractString, request)
     curves(m) = [density_curve(filter(isfinite, col)) for col in eachcol(m)]
     (; features = length(ids), before = curves(logged), after = curves(x),
        spread = spread_summary(raw, logged, x, design.groups), meanBefore = before, meanAfter = after,
-       trendBefore = smooth_sd(before), trendAfter = smooth_sd(after), views = sample_views(x, stats.sd, ids), check)
+       trendBefore = smooth_sd(before), trendAfter = smooth_sd(after), views = sample_views(x, raw, stats.sd, ids), check)
 end

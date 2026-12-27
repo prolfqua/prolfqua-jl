@@ -144,6 +144,19 @@ end
             end
         end
     end
+    @testset "R raw CV ranking, clustered rows and sample dendrogram" begin
+        ref = JSON.parsefile(joinpath(@__DIR__, "reference", "fixtures", "heatmap.json"))
+        x = map(v -> isnothing(v) ? NaN : Float64(v), reduce(vcat, permutedims.(ref.values)))
+        views = BenchmarkServer.sample_views(x, 2 .^ x, BenchmarkServer.row_stats(x).sd, ["a", "b", "c", "d"])
+        @test views.features == ref.features
+        @test views.rowOrder == ref.rowOrder
+        @test views.rowsFilled == ref.rowsFilled
+        tree, expected = views.columnTree, ref.columnTree
+        @test tree.filled == expected.filled
+        @test tree.order == expected.order
+        @test tree.merge == expected.merge
+        @test tree.height ≈ Float64.(expected.height)
+    end
     @testset "R density curves and counts" begin
         ref = JSON.parsefile(joinpath(@__DIR__, "reference", "fixtures", "grouped.json"))
         matrix = reduce(vcat, permutedims.(ref.values))

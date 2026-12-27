@@ -69,7 +69,9 @@ function test_normalization(url, id, rows, reference)
         p = state.preview
         @test length(p.before) == length(p.after) == length(samples)
         @test length(p.trendAfter.y) == 80 && all(isfinite, p.trendAfter.y)
-        @test length(p.views.features) == 100
+        @test length(p.views.features) == 500
+        @test sort(p.views.rowOrder) == collect(1:500)
+        @test length(p.views.columnTree.merge) == length(samples) - 1
         @test length(p.spread) == 3
         if cptac
             @test p.features == 8376
