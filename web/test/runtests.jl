@@ -184,6 +184,9 @@ end
         with_server(store) do base
             api = base * "/api"
             @test request("GET", base) == read(joinpath(DIST, "index.html"))
+            portal = String(request("GET", base; headers = ["X-Forwarded-Prefix" => "/prolfqua/julia"]))
+            @test occursin("/prolfqua/julia/assets/", portal)
+            @test !occursin("/prolfqua/assets/", portal)
             for file in readdir(joinpath(DIST, "assets"))
                 @test request("GET", "$base/assets/$file") == read(joinpath(DIST, "assets", file))
             end

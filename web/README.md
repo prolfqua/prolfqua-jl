@@ -26,11 +26,13 @@ PORT=8771 Rscript --vanilla server.R "$(mktemp -d)"
 
 The [Docker workflow](../.github/workflows/docker.yml) runs `make test`, then builds and checks the Linux ARM64 and AMD64 containers on native runners. Pull requests only run the checks. A push to `main`, a `v*` tag or a manual run publishes the tested images to GHCR. The combined image has the tag `sha-<full commit>`. A version tag also publishes that version.
 
-For deployment, copy the combined digest from the workflow summary and pin the image as `ghcr.io/prolfqua/prolfqua-jl@sha256:<digest>`. Verify the image's `org.opencontainers.image.revision` label against the commit. The workflow never connects to the deployment host.
+For deployment, copy the combined digest from the workflow summary and pin the image as `ghcr.io/prolfqua/prolfquapb-jl@sha256:<digest>`. Verify the image's `org.opencontainers.image.revision` label against the commit. The workflow never connects to the deployment host.
 
 The [Dockerfile](../Dockerfile) uses the same [versioned client archive](ui/) as R. To update it, run `npm pack --pack-destination ../prolfqua-jl/web/ui` in the client checkout, update the archive name in the Dockerfile and remove the previous archive. The image contains no benchmarks or workspaces.
 
-The container serves `/prolfqua` on port 8000. Mount the staged examples read-only at `/opt/prolfquapb/web/examples`, with `index.json` at its root. Mount a separate writable Julia workspace directory at `/data/store` and a writable temporary directory at `/data/tmp`. The default process runs as UID and GID 10001. Keep the workspace store separate from R because each server manages expiration and job recovery.
+The container serves `/prolfqua` on port 8000. To serve it at `/prolfqua/julia`, have the portal rewrite that prefix to `/prolfqua` and set `X-Forwarded-Prefix` to `/prolfqua/julia`. The page then loads its own assets and API through the Julia route.
+
+Mount the staged examples read-only at `/opt/prolfquapb/web/examples`, with `index.json` at its root. Mount a separate writable Julia workspace directory at `/data/store` and a writable temporary directory at `/data/tmp`. The default process runs as UID and GID 10001. Keep the workspace store separate from R because each server manages expiration and job recovery.
 
 ## Try a benchmark
 

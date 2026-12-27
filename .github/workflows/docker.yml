@@ -43,7 +43,7 @@ jobs:
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
-          tags: prolfqua-jl:ci
+          tags: prolfquapb-jl:ci
           load: true
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
@@ -58,7 +58,7 @@ jobs:
             --tmpfs /data/tmp:uid=10001,gid=10001,mode=0700 \
             --tmpfs /data/store:uid=10001,gid=10001,mode=0700 \
             -v "$RUNNER_TEMP/examples:/opt/prolfquapb/web/examples:ro" \
-            -p 127.0.0.1:8772:8000 prolfqua-jl:ci
+            -p 127.0.0.1:8772:8000 prolfquapb-jl:ci
           trap 'docker logs prolfquapb; docker stop prolfquapb' EXIT
           until test "$(docker inspect -f '{{.State.Health.Status}}' prolfquapb)" = healthy; do
             test "$(docker inspect -f '{{.State.Running}}' prolfquapb)" = true
@@ -68,6 +68,9 @@ jobs:
           url=http://127.0.0.1:8772/prolfqua
           curl -fsS "$url" -o index.html
           grep -q /prolfqua/assets/ index.html
+          curl -fsS -H 'X-Forwarded-Prefix: /prolfqua/julia' "$url" -o portal.html
+          grep -q /prolfqua/julia/assets/ portal.html
+          if grep -q /prolfqua/assets/ portal.html; then exit 1; fi
           curl -fsS "$url/api/capabilities" | jq -e '.apiVersion == 1 and .backend == "julia" and .features.dea'
           curl -fsS "$url/api/examples" | jq -e 'length == 0 and type == "array"'
           curl -fsS "$url/api/methods" | jq -e 'length == 20 and any(.[]; .name == "lm_impute")'
@@ -80,8 +83,8 @@ jobs:
       - name: Push tested architecture
         if: github.event_name != 'pull_request'
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA-${{ matrix.arch }}"
-          docker tag prolfqua-jl:ci "$image"
+          image="ghcr.io/prolfqua/prolfquapb-jl:sha-$GITHUB_SHA-${{ matrix.arch }}"
+          docker tag prolfquapb-jl:ci "$image"
           docker push "$image"
 
   publish:
@@ -99,7 +102,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish the two tested images under one digest
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          image="ghcr.io/prolfqua/prolfquapb-jl"
           ref="$image:sha-$GITHUB_SHA"
           tags=(-t "$ref")
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then tags+=(-t "$image:$GITHUB_REF_NAME"); fi
