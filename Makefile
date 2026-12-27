@@ -1,8 +1,11 @@
-.PHONY: test test-extensions jet fixtures
+.PHONY: test test-apb test-extensions jet fixtures fixtures-apb web-deps web test-web compare-web
 
 # Julia parity tests of Prolfqua.jl against R prolfqua
-test:
+test: test-apb
 	cd Prolfqua && julia --project=. -e 'using Pkg; Pkg.test()'
+
+test-apb:
+	cd prolfquapb && julia --project=. -e 'using Pkg; Pkg.test()'
 
 # plots (CairoMakie) and parquet files (DuckDB) in a throwaway environment; PROLFQUA_PLOTS=<folder> keeps the plots
 test-extensions:
@@ -11,12 +14,39 @@ test-extensions:
 
 # JET static analysis (undefined variables, missing methods) in a throwaway environment
 jet:
-	julia -e 'using Pkg; Pkg.activate(temp = true); Pkg.develop(path = "Prolfqua"); Pkg.add("JET"); \
-	  using JET, Prolfqua; r = JET.report_package(Prolfqua; target_modules = (Prolfqua, Prolfqua.Limma, Prolfqua.Limpa)); show(r); \
-	  isempty(JET.get_reports(r)) || exit(1)'
+	julia --project=prolfquapb -e 'using Pkg; Pkg.instantiate(); project = Base.active_project(); \
+	  Pkg.activate(temp = true); Pkg.add("JET"); pushfirst!(LOAD_PATH, project); \
+	  using JET, Prolfqua, prolfquapb; \
+	  for pkg in (Prolfqua, prolfquapb); \
+	    r = JET.report_package(pkg; target_modules = (pkg, Prolfqua.Limma, Prolfqua.Limpa)); show(r); \
+	    isempty(JET.get_reports(r)) || exit(1); \
+	  end'
 
 # regenerate the R reference outputs with the installed R prolfqua, limma and limpa
-fixtures:
+fixtures: fixtures-apb
 	cd Prolfqua && Rscript test/reference/generate_r_fixtures.R
 	cd Prolfqua && Rscript test/reference/generate_limma_fixtures.R
 	cd Prolfqua && Rscript test/reference/generate_limpa_fixtures.R
+
+fixtures-apb:
+	cd prolfquapb && Rscript --vanilla test/reference/generate_r_fixtures.R
+
+# The client comes from prolfquapb-web. The staged examples come from prolfquapb.
+web-deps:
+	julia --project=web -e 'using Pkg; Pkg.instantiate()'
+
+web: web-deps
+	julia --threads=2 --project=web web/server.jl
+
+test-web: web-deps
+	julia --threads=2 --project=web web/test/runtests.jl
+
+compare-web: web-deps
+	julia --threads=2 --project=web web/test/runtests.jl compare
+
+.PHONY: compare-analysis
+compare-analysis: web-deps
+	@set -e; out=$$(mktemp -d); trap 'rm -rf "$$out"' EXIT; \
+	Rscript --vanilla web/test/reference/analysis.R ../prolfquapb/web "$$out"; \
+	julia --threads=2 --project=web web/test/analysis.jl "$$out"; \
+	Rscript --vanilla web/test/reference/restore.R ../prolfquapb/web "$$out"

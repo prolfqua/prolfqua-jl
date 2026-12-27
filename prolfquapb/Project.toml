@@ -1,0 +1,37 @@
+name = "prolfquapb"
+uuid = "1e84d435-ba5e-408e-8066-93612840396a"
+version = "0.1.0"
+authors = ["Witold Wolski"]
+
+[deps]
+ApbCatalog = "aab1ac9a-333f-460f-a55f-1535d315349d"
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+Prolfqua = "8b5f3c2e-6a1d-4c8e-9f7a-2d4e6b8c0a13"
+
+[sources.ApbCatalog]
+url = "https://github.com/anndata-omics-bridge/ApbCatalog.jl.git"
+rev = "15eeb4ef2775e50b3c956eba8e1f5464005349ae"
+
+[sources.Prolfqua]
+path = "../Prolfqua"
+
+[compat]
+ApbCatalog = "0.1"
+Aqua = "0.8"
+CodecZlib = "0.7"
+DataFrames = "1.8.3"
+JSON = "1"
+Prolfqua = "0.1"
+Tar = "1.10"
+Test = "1"
+julia = "1.12"
+
+[extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+CodecZlib = "944b1d66-785c-5afd-91f1-9de20f533193"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+Tar = "a4e569a6-e804-4fa4-b0f3-eef7a1d5b13e"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Aqua", "CodecZlib", "JSON", "Tar", "Test"]

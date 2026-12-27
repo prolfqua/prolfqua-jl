@@ -4,7 +4,7 @@ function with_response(lfq::LFQData, data::DataFrame, colname::String; transform
     config = copy(lfq.config)
     config.work_intensity = colname
     config.is_response_transformed = transformed
-    LFQData(data, config)
+    LFQData(data, config; record = lfq.record)
 end
 
 """
@@ -40,8 +40,8 @@ function robscales(lfq::LFQData)
 end
 
 "Centre each sample at its median and scale it by its MAD relative to the mean MAD, keeping the mean median."
-function robscale(lfq::LFQData; colname::String = "transformedIntensity")
-    scales = robscales(lfq)
+function robscale(lfq::LFQData; colname::String = "transformedIntensity", reference = lfq)
+    scales = robscales(reference)
     sample = string.(lfq.data[!, sample_name(lfq)])
     values = to_nan.(lfq.data[!, response(lfq)])
     med = [scales.medians[s] for s in sample]
@@ -61,20 +61,40 @@ end
 
 values_of(d::Dict, keys) = [d[k] for k in keys]
 
+function lowcv_reference(lfq::LFQData)
+    grid = CellGrid(lfq, String[]; keys = hierarchy_keys(lfq))
+    x = cells(grid, response(lfq))
+    x .-= map(nanmedian, eachcol(x))'
+    rows = findall(row -> all(isfinite, row), eachrow(x))
+    isempty(rows) && throw(ArgumentError("Low-CV scaling needs features observed in every sample."))
+    scores = [std(view(x, i, :)) for i in rows]
+    keys = grid.keys[rows, :]
+    keys[!, :sd] = scores
+    order = sortperm(keys, [:sd; Symbol.(hierarchy_keys(lfq))])
+    keep = Set(rows[order[1:max(1, round(Int, length(rows) / 2))]])
+    LFQData(lfq.data[in.(grid.row, Ref(keep)), :], lfq.config)
+end
+
 """
     transform_lfqdata(lfq; method = "robscale")
 
-Transform the response: `"robscale"` (log2 unless transformed, then robust per-sample scaling), `"log2"` or `"none"`
-(log2 unless transformed). Returns a new LFQData whose response is the transformed column. Data that are already
-transformed are not log-transformed again: `"log2"` warns and leaves them unchanged.
+Transform the response using `"vsn"` (variance stabilization of raw intensities), `"robscale"` (robust scaling on
+log2 values), `"robscale_lowcv"` (scaling from the least variable half of complete features), `"log2"` or
+`"none"` (log2 unless transformed). Returns a new LFQData whose response is the transformed column.
 """
 function transform_lfqdata(lfq::LFQData; method::String = "robscale")
     method == "robscale" && return robscale(log2_unless_transformed(lfq))
-    if method == "log2"
-        is_transformed(lfq) || return log2_response(lfq)
-        @warn "The data are already transformed; log2 is not applied again."
+    if method == "robscale_lowcv"
+        logged = log2_unless_transformed(lfq)
+        return robscale(logged; reference = lowcv_reference(logged))
+    end
+    if method in ("log2", "vsn")
+        if !is_transformed(lfq)
+            return method == "log2" ? log2_response(lfq) : vsn_transform(lfq)
+        end
+        @warn "The data are already transformed. Skipping $method."
         return copy(lfq)
     end
     method == "none" && return log2_unless_transformed(lfq)
-    throw(ArgumentError("transform_lfqdata: method must be \"robscale\", \"log2\" or \"none\", not \"$method\""))
+    throw(ArgumentError("transform_lfqdata: unknown method \"$method\""))
 end

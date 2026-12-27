@@ -6,7 +6,7 @@
 Column roles of a long LFQ table, as R prolfqua's `AnalysisConfiguration`: `hierarchy` lists the feature keys from
 protein down (e.g. `["protein_Id", "peptide_Id"]`), `hierarchy_depth` how many of them identify the modelled
 feature, `factors` the explanatory columns, `work_intensity` the response column, `opt_se` a column with the standard
-errors of the response (from the limpa aggregation).
+errors of the response (from the limpa aggregation), and `ident_q_value` the optional identification q-value column.
 """
 Base.@kwdef mutable struct AnalysisConfiguration
     file_name::String = "raw.file"
@@ -19,11 +19,12 @@ Base.@kwdef mutable struct AnalysisConfiguration
     nr_children::String = "nr_children"
     is_response_transformed::Bool = false
     opt_se::Union{Nothing,String} = nothing
+    ident_q_value::Union{Nothing,String} = nothing
 end
 
 Base.copy(c::AnalysisConfiguration) = AnalysisConfiguration(
     c.file_name, c.sample_name, copy(c.factors), c.factor_depth, copy(c.hierarchy), c.hierarchy_depth,
-    c.work_intensity, c.nr_children, c.is_response_transformed, c.opt_se,
+    c.work_intensity, c.nr_children, c.is_response_transformed, c.opt_se, c.ident_q_value,
 )
 
 """
@@ -35,18 +36,28 @@ hierarchy key. Data and configuration are copied, so later changes to them do no
 struct LFQData
     data::DataFrame
     config::AnalysisConfiguration
-    function LFQData(data::AbstractDataFrame, config::AnalysisConfiguration)
+    record::DataFrame
+    function LFQData(data::AbstractDataFrame, config::AnalysisConfiguration; record = nothing)
         needed = unique(vcat(config.file_name, config.sample_name, config.factors, config.hierarchy,
-                             config.work_intensity, something(config.opt_se, String[])))
+                             config.work_intensity, something(config.opt_se, String[]),
+                             something(config.ident_q_value, String[])))
         absent = setdiff(needed, names(data))
         isempty(absent) || throw(ArgumentError("LFQData: data lacks the configured columns $(join(absent, ", "))"))
         table = DataFrame(data)
         assert_unique_keys(table, unique(vcat(config.file_name, config.hierarchy)))
-        new(table, copy(config))
+        if isnothing(record)
+            record = DataFrame(call = ["LFQData\$new"], args = NamedTuple[(config = copy(config), prefix = "ms_")])
+        else
+            record = deepcopy(record)
+        end
+        new(table, copy(config), record)
     end
 end
 
-Base.copy(lfq::LFQData) = LFQData(lfq.data, lfq.config)
+Base.copy(lfq::LFQData) = LFQData(lfq.data, lfq.config; record = lfq.record)
+
+"A copy of the recorded input calls and their arguments."
+settings(lfq::LFQData) = deepcopy(lfq.record)
 
 response(lfq::LFQData) = lfq.config.work_intensity
 hierarchy_keys(lfq::LFQData) = lfq.config.hierarchy

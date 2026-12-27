@@ -293,6 +293,19 @@ raw_log2 <- transform_lfqdata(LFQData$new(raw, raw_config), "log2")
 write_fixture(raw_log2$data_long(), "raw_log2")
 write_fixture(transform_lfqdata(LFQData$new(raw, raw_config), "robscale")$data_long(), "raw_robscale")
 
+# VSN requires at least 42 rows. Keep a mix of complete and incomplete features.
+norm <- sim_lfq_data(level = "protein", n_proteins = 65, weight_missing = 0.06, seed = 34)
+values <- as.data.frame(norm$data)
+values$abundance <- round(2^values$abundance, 2)
+values$abundance[3] <- 0
+norm$config$is_response_transformed <- FALSE
+input <- LFQData$new(values, norm$config)
+write_fixture(values, "normalization_input")
+for (method in c("vsn", "robscale_lowcv")) {
+  output <- transform_lfqdata(input, method)
+  write_fixture(output$data_long()[c("protein_Id", "sampleName", output$response())], paste0("raw_", method))
+}
+
 peptides <- sim_lfq_data(level = "peptide", n_proteins = 20, weight_missing = 0.2, seed = 6)
 empty <- as.data.frame(peptides$data)
 empty$abundance[empty$sampleName == empty$sampleName[1]] <- NA
@@ -316,6 +329,12 @@ cases$limpa_proteins <- list(config = config_json(limpa_proteins$get_config()), 
 run_methods("limpa_proteins", limpa_proteins, "~ group_", peptide_contrasts, 
             c(list(limpa = "limpa", limma = "limma"), impute_runs[c("rescue", "posterior", "limma_impute", "limma_voom_impute")]))
 run_methods("peptide", peptide_input, "~ group_", peptide_contrasts, list(limpa_nested = "limpa_nested"))
+nested_methods <- c("binomial_nested", "binomial_firth_nested", "hurdle_nested", "ropeca_nested",
+                    "ropecaV2_nested", "lmer_nested")
+protein_methods <- c("rlm", "deqms", "deqms_voom", "firth", "rfit", "rfit_impute")
+run_methods("peptide", peptide_input, "~ group_", peptide_contrasts, as.list(setNames(nested_methods, nested_methods)))
+run_methods("peptide", peptide_input$get_aggregator("medpolish")$aggregate(), "~ group_", peptide_contrasts,
+            as.list(setNames(protein_methods, protein_methods)))
 # one peptide per protein
 first_peptide <- !duplicated(peptide_input$data_long()[c("protein_Id", "sampleName")])
 one_peptide <- peptide_input$with_data(peptide_input$data_long()[first_peptide, ])
@@ -431,4 +450,4 @@ write_fixture(
              var_prior = sq_uneq$var.prior, df_prior = sq_uneq$df.prior),
   "squeezevar_unequal"
 )
-writeLines(capture.output(sessionInfo()), file.path(out, "sessionInfo.txt"))
+writeLines(trimws(capture.output(sessionInfo()), which = "right"), file.path(out, "sessionInfo.txt"))

@@ -108,14 +108,16 @@ function build_contrast_analysis(lfqdata::LFQData, modelstr::AbstractString, con
     isempty(unknown) || throw(ArgumentError("method \"$name\" takes no parameter $(join(unknown, ", "))"))
     contrast_pairs = Pair{String,String}[String(k) => String(v) for (k, v) in contrasts]
     isempty(contrast_pairs) && throw(ArgumentError("contrasts must not be empty"))
-    assert_log_scale(lfqdata)
     facade = entry.constructor(lfqdata; params...)
+    needs_log(facade) && assert_log_scale(lfqdata)
     table = fit_contrasts(facade, lfqdata, modelstr, contrast_pairs)
     table = table[.!isnan.(table.estimate), :]
     insertcols!(table, 1, "model_name" => fill(name, nrow(table)))
     select!(table, "model_name", "estimate_type", Not(["model_name", "estimate_type"]))
     ContrastAnalysis(name, facade, lfqdata, String(modelstr), contrast_pairs, table)
 end
+
+needs_log(::AbstractFacade) = true
 
 "Contrast table of an analysis; missing values as `missing`."
 get_contrasts(a::ContrastAnalysis) = mapcols(c -> eltype(c) <: AbstractFloat ? to_missing.(c) : c, a.contrast_table)

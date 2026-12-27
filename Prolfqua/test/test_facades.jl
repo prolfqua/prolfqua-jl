@@ -12,7 +12,7 @@ contrasts_of(case) = [String(k) => String(v) for (k, v) in case["contrasts"]]
 function model_data(name, method)
     haskey(CASES[name], "input") && return edge_case(name)
     lfq = transform_lfqdata(LFQData(read_fixture(name * "_input"), config_of(CASES[name])))
-    aggregated = name == "peptide" && method != "limpa_nested"
+    aggregated = name == "peptide" && !endswith(method, "_nested")
     aggregated ? aggregate_lfqdata(lfq) : lfq, contrasts_of(CASES[name])
 end
 
@@ -28,9 +28,38 @@ end
     rtol = method.name == "limpa_nested" ? 1e-4 : get(method, :lod_weight, "") != "posterior" ? 1e-8 :
            run["case"] == "two_empty" ? 5e-3 : 1e-5
     keys = [relevant_hierarchy_keys(lfq); "contrast"]
-    test_matches(table, r, keys, [RESULT_COLUMNS; intersect(["lod_weight_sum"], names(r))]; rtol)
+    columns = startswith(method.name, "ropeca") ? setdiff(RESULT_COLUMNS, ["std.error.unmoderated", "df.unmoderated"]) :
+              [RESULT_COLUMNS; intersect(["lod_weight_sum"], names(r))]
+    if method.name == "hurdle_nested"
+        append!(columns, ["p.value.intensity", "FDR.intensity", "estimate.detection", "p.value.detection",
+                          "FDR.detection", "chisq.hurdle", "df.hurdle"])
+    end
+    if method.name in ("lmer_nested", "firth", "rfit", "rfit_impute")
+        test_matches(table, r, keys, String[])
+        joined = innerjoin(table, r; on = keys, renamecols = "" => "_r")
+        for col in columns
+            # Different optimizers for the REML and Firth likelihoods. The rank scale depends on
+            # the stopping point of a search on a step function of pairwise residual differences.
+            atol = if method.name == "lmer_nested"
+                col in ("df", "df.unmoderated") ? 0.55 :
+                col in ("conf.low", "conf.high") ? 0.002 :
+                col in ("statistic", "sigma") ? 0.004 : col in ("estimate", "avg_abundance") ? 3e-5 : 5e-4
+            elseif col in ("estimate", "avg_abundance")
+                1e-8
+            else
+                method.name == "firth" ? 5e-6 : 3e-5
+            end
+            @test all(same.(joined[!, col], joined[!, col * "_r"]; atol))
+        end
+        @test coalesce.(joined.FDR .< 0.1, false) == coalesce.(joined.FDR_r .< 0.1, false)
+    else
+        test_matches(table, r, keys, columns; rtol)
+    end
     types = innerjoin(table, r; on = keys, renamecols = "" => "_r")
     @test types.estimate_type == types.estimate_type_r
+    if method.name == "hurdle_nested"
+        @test isequal(types.hurdle_components, types.hurdle_components_r)
+    end
     @test all(table.model_name .== method.name)
     run["case"] == "protein" && @test names(table) == names(r)
 end

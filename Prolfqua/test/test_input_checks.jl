@@ -141,6 +141,17 @@ end
     @test isequal(data_long(again), data_long(transformed))
 end
 
+@testset "matrix normalization against R" begin
+    raw = LFQData(read_fixture("normalization_input"), raw_config())
+    for method in ("vsn", "robscale_lowcv")
+        normalized = transform_lfqdata(raw; method)
+        @test is_transformed(normalized)
+        test_matches(data_long(normalized), read_fixture("raw_" * method), ["protein_Id", "sampleName"],
+                     [response(normalized)])
+    end
+    @test raw.data.abundance[3] == 0
+end
+
 @testset "aggregation with a sample without observations" begin
     lfq = LFQData(read_fixture("empty_sample_input"), peptide_config())
     aggregated = aggregate_lfqdata(lfq)

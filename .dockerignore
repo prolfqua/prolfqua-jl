@@ -1,0 +1,9 @@
+**
+!Prolfqua/Project.toml
+!Prolfqua/ext/**/*.jl
+!Prolfqua/src/**/*.jl
+!prolfquapb/Project.toml
+!prolfquapb/src/**/*.jl
+!web/*.jl
+!web/Project.toml
+!web/ui/prolfquapb-web-*.tgz

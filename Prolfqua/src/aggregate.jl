@@ -115,7 +115,8 @@ function aggregate_medpolish(lfq::LFQData; maxiter::Int = 10, eps::Float64 = 0.0
     config.work_intensity = "medpolish"
     config.nr_children = nr_col
     config.opt_se = nothing
-    LFQData(result, config)
+    config.ident_q_value = nothing
+    LFQData(result, config; record = lfq.record)
 end
 
 function aggregate_limpa(lfq::LFQData; impute_only::Bool = false)
@@ -146,7 +147,8 @@ function aggregate_limpa(lfq::LFQData; impute_only::Bool = false)
     config.work_intensity = "limpa"
     config.nr_children = nr_col
     config.opt_se = "limpa_se"
-    LFQData(result, config)
+    config.ident_q_value = nothing
+    LFQData(result, config; record = lfq.record)
 end
 
 "Every feature in every sample: rows absent from `data` are added with missing values."

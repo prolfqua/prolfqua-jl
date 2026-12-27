@@ -1,24 +1,30 @@
 # prolfqua-jl
 
-Julia port of the R packages [prolfqua](https://github.com/fgcz/prolfqua) and prolfquapp. Plan: [TODO/prolfqua-jl/PLAN_prolfqua_jl.md](../TODO/prolfqua-jl/PLAN_prolfqua_jl.md).
+Julia port of the R packages [prolfqua](https://github.com/fgcz/prolfqua) and [prolfquapb](https://github.com/prolfqua/prolfquapb).
 
 Packages in this repository:
 
 - `Prolfqua/`: Prolfqua.jl, the core (data model, transforms, aggregation, models, contrasts)
-- `ProlfquaApp/`: not started
+- [prolfquapb](prolfquapb/): read AnnData Proteomics Bridge results into Prolfqua with [ApbCatalog.jl](https://github.com/anndata-omics-bridge/ApbCatalog.jl)
+
+The [native Julia web server](web/) opens staged benchmarks and APB ZIPs in the shared [prolfquapb-web](https://github.com/prolfqua/prolfquapb-web) TypeScript app. Build the client once, run `make web` and open [the local app](http://127.0.0.1:8772/prolfqua) to edit samples, inspect quality plots, compare normalizations and fit differential expression models. See the [web instructions](web/README.md) for exports and numerical comparisons against R.
 
 ## Status
 
-Implemented, with results matching R prolfqua (versions in [sessionInfo.txt](Prolfqua/test/reference/fixtures/sessionInfo.txt)):
+The Julia tests compare these features against [R reference outputs](Prolfqua/test/reference/fixtures/sessionInfo.txt). See the [numerical differences](web/README.md#comparing-results) for the benchmark fits.
 
 - `AnalysisConfiguration`, `LFQData`
-- `transform_lfqdata`: `robscale`, `log2`, `none`
+- `transform_lfqdata`: `vsn` (the default single-stratum affine fit of R vsn 3.80.0, with [optimizer differences on diaPASEF](web/README.md#try-a-benchmark)), `robscale`, `robscale_lowcv`, `log2`, `none`
 - `aggregate_lfqdata`: medpolish, limpa
 - `build_contrast_analysis`: formulas in R's syntax, invalid input rejected as in R
   - `lm`: weighted least squares per feature, moderated Wald contrasts
   - `limma`, `limma_voom`: linear models of all features, with precision weights in `limma_voom`
   - `lm_impute`, `limma_impute`, `limma_voom_impute`: contrasts for proteins that miss a whole group, with missing values entered at the limit of detection
   - `limpa`, `limpa_nested`: limpa's linear model, from protein values or from peptides
+  - `deqms` and `deqms_voom` moderate variance by peptide count
+  - `rlm` uses Huber weights. `rfit` and `rfit_impute` use Wilcoxon rank scores
+  - `firth`, `binomial_nested` and `binomial_firth_nested` model detection. `hurdle_nested` combines detection and intensity evidence
+  - `ropeca_nested` and `ropecaV2_nested` summarize peptide contrasts. `lmer_nested` fits crossed peptide and sample random intercepts with Satterthwaite tests
 - `get_contrasts`, `get_missing`
 - `Prolfqua.Limma`: port of limma 3.68.5 with limma's function names in snake_case
   - `lm_fit`, `make_contrasts`, `contrasts_fit`, `ebayes` (trend, robust), `treat`
@@ -78,9 +84,33 @@ top_table(fit; coef = "treated")
 plot_dpc(curve)
 ```
 
+## Read an APB result
+
+From this repository, run `julia --project=prolfquapb -e 'using Pkg; Pkg.instantiate()'`, then start `julia --project=prolfquapb`. The project uses the local Prolfqua package and a pinned revision of ApbCatalog.jl.
+
+For an annotated DIA-NN result with precursor intensities and q-values, pass an APB Parquet directory or the result of `ApbCatalog.read_parsed_levels`.
+
+```julia
+using prolfquapb, Prolfqua
+
+lfq = LFQData_from_apb("result.parquet";
+    level = "peptidoform_ion",
+    hierarchy = ["protein_Id" => "protein_assignment", "peptide_Id" => "peptide",
+                 "precursor_Id" => "peptidoform_ion"],
+    response = "intensity", factors = ["group." => "group"], ident_q_value = "q_value")
+data_long(lfq)
+settings(lfq)
+```
+
+Give mappings as ordered pairs of output names and catalog keys. Use `factors = []` for an unannotated result. Set `response = "X"` to read the primary layer under its stored name, or use the `v:` prefix for a literal field. Supply `nr_children` for a count field and `columns` for additional feature annotations. With `"protein_Id" => "inferred_protein_assignment"`, the reader drops features with missing or empty assignments.
+
+The table contains one row per run and feature, with runs varying fastest. `settings(lfq)` reports the input calls and arguments. Filtering by q-value and downstream differential expression are separate steps.
+
 ## Tests
 
-- `make test`: R-parity tests against the reference outputs in `Prolfqua/test/reference/fixtures`
+- `make test` runs both packages' tests against R reference outputs and runs Aqua.
+- `make test-apb` runs only the APB reader tests. `make fixtures-apb` regenerates their reference data with the installed R packages prolfquapb, apbCatalogR and prolfqua.
+- `make jet` checks both packages with JET.
 - `make test-extensions`: plots and parquet files
 - `make fixtures`: regenerates the reference outputs from the installed R prolfqua, limma and limpa
 

@@ -163,7 +163,7 @@ of freedom, and their `lod_variance` (features × contrasts) is added after the 
 the LOD.
 """
 function limma_contrasts(fit::Limma.MArrayLM, y::Matrix{Float64}, weights::Union{Nothing,Matrix{Float64}}, model;
-                         trend::Bool, robust::Bool, refit::AbstractVector{Bool} = falses(size(y, 1)),
+                         trend::Bool, robust::Bool, ebayes::Bool = true, refit::AbstractVector{Bool} = falses(size(y, 1)),
                          lod_variance::Matrix{Float64} = zeros(size(y, 1), length(model.contrasts)),
                          entered::BitMatrix = falses(size(y)))
     own = own_contrasts(y, model.X, weights === nothing ? ones(size(y)) : weights, model.linfct, entered)
@@ -172,7 +172,7 @@ function limma_contrasts(fit::Limma.MArrayLM, y::Matrix{Float64}, weights::Union
     level = something(fit.Amean)
     zero = zero_variance.(fit.sigma, level)
     sigma, df = fit.sigma, fit.df_residual
-    if any(.!zero .& .!isnan.(fit.sigma))
+    if ebayes && any(.!zero .& .!isnan.(fit.sigma))
         # the variance trend needs the mean of every feature: one without any observation has none and stays out
         rows = trend ? findall(isfinite, level) : collect(eachindex(level))
         moderated = Limma.ebayes(Limma.MArrayLM(coefficients = estimate[rows, :], stdev_unscaled = unscaled[rows, :],

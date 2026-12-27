@@ -1256,5 +1256,89 @@
     "method": {
       "name": "limpa_nested"
     }
+  },
+  {
+    "case": "peptide",
+    "run": "binomial_nested",
+    "method": {
+      "name": "binomial_nested"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "binomial_firth_nested",
+    "method": {
+      "name": "binomial_firth_nested"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "hurdle_nested",
+    "method": {
+      "name": "hurdle_nested"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "ropeca_nested",
+    "method": {
+      "name": "ropeca_nested"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "ropecaV2_nested",
+    "method": {
+      "name": "ropecaV2_nested"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "lmer_nested",
+    "method": {
+      "name": "lmer_nested"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "rlm",
+    "method": {
+      "name": "rlm"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "deqms",
+    "method": {
+      "name": "deqms"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "deqms_voom",
+    "method": {
+      "name": "deqms_voom"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "firth",
+    "method": {
+      "name": "firth"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "rfit",
+    "method": {
+      "name": "rfit"
+    }
+  },
+  {
+    "case": "peptide",
+    "run": "rfit_impute",
+    "method": {
+      "name": "rfit_impute"
+    }
   }
 ]

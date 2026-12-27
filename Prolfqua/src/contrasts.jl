@@ -57,7 +57,7 @@ Wald tests of `contrasts` per fitted feature (R's `ContrastsMatrixLM`): one row 
 expresses, with `avg_abundance`, the residual `sigma` and `df`, and NaN statistics where the contrast is not
 estimable or the residual variance is zero.
 """
-function wald_contrasts(fitted, contrasts::Vector{Pair{String,String}})
+function wald_contrasts(fitted, contrasts::Vector{Pair{String,String}}; keep_zero::Bool = false)
     known = IdDict{SampleDesign,@NamedTuple{names::Vector{String}, linfct::Matrix{Float64}}}()
     functions(design::SampleDesign) =
         get!(() -> contrast_linfct(design.design, fitted.predictors, contrasts), known, design)
@@ -89,7 +89,7 @@ function wald_contrasts(fitted, contrasts::Vector{Pair{String,String}})
     result[!, "sigma_borrowed"] = [t.fit.sigma_borrowed for t in tests]
     result[!, "lod_weight_sum"] = [t.fit.lod_weight_sum for t in tests]
     result[!, "estimate_type"] = [t.fit.lod_imputed ? "lod_imputed" : "observed" for t in tests]
-    na_zero_variance!(result, zero_variance.(result.sigma, avg_abundance), names(fitted.keys))
+    keep_zero ? result : na_zero_variance!(result, zero_variance.(result.sigma, avg_abundance), names(fitted.keys))
 end
 
 "A residual standard deviation that is rounding noise at this response `level` (R's `.zero_residual_variance`)."
@@ -130,7 +130,8 @@ with `squeeze_var`, standard errors rescaled to the posterior variance, df incre
 the unknown level of values entered at the limit of detection is not a residual variance and is not rescaled; a borrowed
 sigma has no degrees of freedom of its own and stays out of the prior.
 """
-function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95)
+function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95, binomial_bound::Bool = false,
+                            moderation = (sigma, df, g) -> squeeze_var(sigma .^ 2, df))
     result = copy(result)
     for c in ["std.error.moderated", "statistic.moderated", "df.moderated", "p.value.moderated", "conf.low.moderated",
               "conf.high.moderated", "sigma.moderated"]
@@ -144,14 +145,19 @@ function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95)
             var_post = fill(NaN, nrow(g))
             df_prior = NaN
         else
-            sq = squeeze_var(sigma .^ 2, df)
+            sq = moderation(sigma, df, g)
             var_post = sq.var_post
             df_prior = sq.df_prior
             isinf(df_prior) && (df_prior = mean(filter(!isnan, df)) * count(!isnan, sigma) / 10)
         end
+        df_total = df .+ df_prior
+        if binomial_bound
+            bounded = var_post .< 1
+            df_total[bounded] .= Inf
+            var_post[bounded] .= 1
+        end
         se = sqrt.((g[!, "std.error"] .^ 2 .- lod_variance) .* var_post ./ sigma .^ 2 .+ lod_variance)
         t = g.estimate ./ se
-        df_total = df .+ df_prior
         q = [t_quantile(confint, d) for d in df_total]
         g[:, "std.error.moderated"] = se
         g[:, "statistic.moderated"] = t

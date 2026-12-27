@@ -1,7 +1,20 @@
 # prolfqua-jl
 
+## prolfquapb 0.1.0
+
+- Run the Julia server and shared TypeScript client in a Linux container on ARM64 or AMD64. Local Julia sessions still listen on loopback by default.
+- Run differential expression in the shared prolfquapb-web client. Name, reopen, compare and delete analyses, inspect volcano plots and tables, and download contrast Parquet files, workbooks, exploreDE H5AD files and analysis settings.
+- Upload APB ZIPs, restore saved analyses from R or Julia, and download the updated APB. Sample annotations now accept XLSX alongside CSV and TSV.
+- Preview all four normalizations for the included samples. Inspect the intensity distributions, variability, mean–SD trends, heatmap, PCA and variance explained by group. The optional null-split check runs limma on the same sampled features in each comparison.
+- `make web` serves the existing TypeScript app from Julia. Open one of the 12 staged benchmarks, edit or reset the sample table, inspect QC and group missingness, and reopen or delete the private workspace.
+- `LFQData_from_apb` reads a level of an APB Parquet result into `Prolfqua.LFQData`. Choose measurements, sample factors and feature annotations by catalog key or literal name. The reader also accepts a parsed result and supports Prozor assignments.
+
 ## Prolfqua.jl 0.1.0
 
+- Added twelve methods for peptide counts, detection, robust and rank regression, peptide contrasts and mixed effects. All 20 R model names are available. The [comparison notes](web/README.md#comparing-results) describe numerical differences.
+
+- `transform_lfqdata` now supports `vsn` on raw intensities and `robscale_lowcv` using the least variable half of complete features.
+- `AnalysisConfiguration` can name an identification q-value column. `settings(lfq)` returns the input calls and their arguments, including the APB read when present.
 - First Julia implementation of prolfqua: `AnalysisConfiguration`, `LFQData`, `transform_lfqdata` (`robscale`, `log2`, `none`), `aggregate_lfqdata` (medpolish), and `build_contrast_analysis` with the `lm` method (weighted or unweighted, limma-moderated Wald contrasts)
 - `build_contrast_analysis` methods `limma` (parameters `weights`, `trend`, `robust`), `limma_voom` (also `span`), `limpa` and `limpa_nested` (`span`, `trend`, `robust`), with the results of R prolfqua 1.35.2; `limpa_nested` takes peptides and quantifies the proteins itself
 - Methods for proteins that miss a whole group, as in R prolfqua 1.35.2: `lm_impute` (parameters `weights`, `lod`, `lod_weight`, `borrow_method`, `df_method`), `limma_impute` and `limma_voom_impute` (those of `limma` and `limma_voom`, `lod`, `df_method`). They enter missing values at the limit of detection; `lm_impute` with `lod_weight` `detection`, `detection_p0_sample`, `tobit` or `posterior` weighs them by a detection curve. Contrasts of such proteins have `estimate_type` `lod_imputed`

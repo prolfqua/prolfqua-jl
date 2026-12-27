@@ -1,0 +1,289 @@
+{
+  "annotated": {
+    "args": {
+      "path": "edge-prolfquapp.parquet",
+      "level": "peptidoform_ion",
+      "hierarchy": {
+        "protein_Id": "protein_assignment",
+        "peptide_Id": "peptide",
+        "precursor_Id": "peptidoform_ion"
+      },
+      "response": "intensity",
+      "factors": {
+        "group.": "group",
+        "subject": "subject"
+      },
+      "ident_q_value": "q_value",
+      "nr_children": null,
+      "columns": []
+    },
+    "calls": ["LFQData$new", "LFQData_from_apb"],
+    "config": {
+      "file_name": "raw.file",
+      "sample_name": "sampleName",
+      "hierarchy": ["protein_Id", "peptide_Id", "precursor_Id"],
+      "hierarchy_depth": 1,
+      "factors": ["group.", "subject"],
+      "factor_depth": 2,
+      "response": "intensity",
+      "ident_q_value": "q_value",
+      "nr_children": "nr_children",
+      "is_transformed": false
+    },
+    "data": {
+      "raw.file": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "sampleName": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "group.": ["A", "B", "A", "B", "A", "B"],
+      "subject": ["s1", "s2", "s1", "s2", "s1", "s2"],
+      "protein_Id": ["v0", "v0", "v1", "v1", "v2", "v2"],
+      "peptide_Id": ["v0", "v0", "v1", "v1", "v2", "v2"],
+      "precursor_Id": ["F0", "F0", "F1", "F1", "F2", "F2"],
+      "intensity": [0.2, 0.3, 0.3, 0.4, 0.4, 0.5],
+      "q_value": [0.4, 0.5, 0.5, 0.6, 0.6, 0.7],
+      "nr_children": [1, 1, 1, 1, 1, 1]
+    }
+  },
+  "primary": {
+    "args": {
+      "path": "edge-prolfquapp.parquet",
+      "level": "peptidoform_ion",
+      "hierarchy": {
+        "protein_Id": "protein_assignment",
+        "peptide_Id": "peptide",
+        "precursor_Id": "peptidoform_ion"
+      },
+      "response": "X",
+      "factors": {
+        "group.": "group"
+      },
+      "ident_q_value": null,
+      "nr_children": null,
+      "columns": []
+    },
+    "calls": ["LFQData$new", "LFQData_from_apb"],
+    "config": {
+      "file_name": "raw.file",
+      "sample_name": "sampleName",
+      "hierarchy": ["protein_Id", "peptide_Id", "precursor_Id"],
+      "hierarchy_depth": 1,
+      "factors": ["group."],
+      "factor_depth": 1,
+      "response": "Ms1_Normalised",
+      "ident_q_value": [],
+      "nr_children": "nr_children",
+      "is_transformed": false
+    },
+    "data": {
+      "raw.file": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "sampleName": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "group.": ["A", "B", "A", "B", "A", "B"],
+      "protein_Id": ["v0", "v0", "v1", "v1", "v2", "v2"],
+      "peptide_Id": ["v0", "v0", "v1", "v1", "v2", "v2"],
+      "precursor_Id": ["F0", "F0", "F1", "F1", "F2", "F2"],
+      "Ms1_Normalised": [0, 0.1, 0.1, 0.2, 0.2, 0.3],
+      "nr_children": [1, 1, 1, 1, 1, 1]
+    }
+  },
+  "literal": {
+    "args": {
+      "path": "edge-fasta.parquet",
+      "level": "peptidoform_ion",
+      "hierarchy": {
+        "protein_Id": "protein_assignment",
+        "peptide_Id": "peptide",
+        "precursor_Id": "peptidoform_ion"
+      },
+      "response": "v:Precursor_Quantity",
+      "factors": {
+        "run": "v:Run"
+      },
+      "ident_q_value": "v:Q_Value",
+      "nr_children": null,
+      "columns": {
+        "species": "fasta_matching_organisms"
+      }
+    },
+    "calls": ["LFQData$new", "LFQData_from_apb"],
+    "config": {
+      "file_name": "raw.file",
+      "sample_name": "sampleName",
+      "hierarchy": ["protein_Id", "peptide_Id", "precursor_Id"],
+      "hierarchy_depth": 1,
+      "factors": ["run"],
+      "factor_depth": 1,
+      "response": "Precursor_Quantity",
+      "ident_q_value": "Q_Value",
+      "nr_children": "nr_children",
+      "is_transformed": false
+    },
+    "data": {
+      "raw.file": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "sampleName": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "run": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "protein_Id": ["v0", "v0", "v1", "v1", "v2", "v2"],
+      "peptide_Id": ["v0", "v0", "v1", "v1", "v2", "v2"],
+      "precursor_Id": ["F0", "F0", "F1", "F1", "F2", "F2"],
+      "species": ["HUMAN", "HUMAN", "HUMAN;BOVIN", "HUMAN;BOVIN", "", ""],
+      "Precursor_Quantity": [0.2, 0.3, 0.3, 0.4, 0.4, 0.5],
+      "Q_Value": [0.4, 0.5, 0.5, 0.6, 0.6, 0.7],
+      "nr_children": [1, 1, 1, 1, 1, 1]
+    }
+  },
+  "sdrf": {
+    "args": {
+      "path": "edge-sdrf.parquet",
+      "level": "peptidoform_ion",
+      "hierarchy": {
+        "protein_Id": "protein_assignment",
+        "peptide_Id": "peptide",
+        "precursor_Id": "peptidoform_ion"
+      },
+      "response": "intensity",
+      "factors": {
+        "treatment": "v:factor_value_treatment",
+        "dose": "v:factor_value_dose"
+      },
+      "ident_q_value": null,
+      "nr_children": null,
+      "columns": {
+        "decoy": "decoy",
+        "contaminant": "contaminant"
+      }
+    },
+    "calls": ["LFQData$new", "LFQData_from_apb"],
+    "config": {
+      "file_name": "raw.file",
+      "sample_name": "sampleName",
+      "hierarchy": ["protein_Id", "peptide_Id", "precursor_Id"],
+      "hierarchy_depth": 1,
+      "factors": ["treatment", "dose"],
+      "factor_depth": 2,
+      "response": "intensity",
+      "ident_q_value": [],
+      "nr_children": "nr_children",
+      "is_transformed": false
+    },
+    "data": {
+      "raw.file": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "sampleName": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "treatment": ["a", "b", "a", "b", "a", "b"],
+      "dose": ["1", "2", "1", "2", "1", "2"],
+      "protein_Id": ["v0", "v0", "v1", "v1", "v2", "v2"],
+      "peptide_Id": ["v0", "v0", "v1", "v1", "v2", "v2"],
+      "precursor_Id": ["F0", "F0", "F1", "F1", "F2", "F2"],
+      "decoy": [true, true, false, false, true, true],
+      "contaminant": [true, true, false, false, true, true],
+      "intensity": [0.2, 0.3, 0.3, 0.4, 0.4, 0.5],
+      "nr_children": [1, 1, 1, 1, 1, 1]
+    }
+  },
+  "proteins": {
+    "args": {
+      "path": "maxquant_wide-protein.parquet",
+      "level": "protein",
+      "hierarchy": {
+        "protein_Id": "protein_assignment"
+      },
+      "response": "intensity",
+      "factors": [],
+      "ident_q_value": null,
+      "nr_children": "peptide_count",
+      "columns": []
+    },
+    "calls": ["LFQData$new", "LFQData_from_apb"],
+    "config": {
+      "file_name": "raw.file",
+      "sample_name": "sampleName",
+      "hierarchy": ["protein_Id"],
+      "hierarchy_depth": 1,
+      "factors": [],
+      "factor_depth": 0,
+      "response": "intensity",
+      "ident_q_value": [],
+      "nr_children": "nr_children",
+      "is_transformed": false
+    },
+    "data": {
+      "raw.file": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "sampleName": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "protein_Id": ["F0", "F0", "F1", "F1", "F2", "F2"],
+      "nr_children": [1, 1, 2, 2, 3, 3],
+      "intensity": [0, 0.1, 0.1, 0.2, 0.2, 0.3]
+    }
+  },
+  "inferred": {
+    "args": {
+      "path": "edge-inference.parquet",
+      "level": "peptidoform_ion",
+      "hierarchy": {
+        "protein_Id": "inferred_protein_assignment",
+        "peptide_Id": "peptide",
+        "precursor_Id": "peptidoform_ion"
+      },
+      "response": "intensity",
+      "factors": [],
+      "ident_q_value": null,
+      "nr_children": null,
+      "columns": {
+        "status": "inference_status"
+      }
+    },
+    "calls": ["LFQData$new", "LFQData_from_apb"],
+    "config": {
+      "file_name": "raw.file",
+      "sample_name": "sampleName",
+      "hierarchy": ["protein_Id", "peptide_Id", "precursor_Id"],
+      "hierarchy_depth": 1,
+      "factors": [],
+      "factor_depth": 0,
+      "response": "intensity",
+      "ident_q_value": [],
+      "nr_children": "nr_children",
+      "is_transformed": false
+    },
+    "data": {
+      "raw.file": ["S0", "S1"],
+      "sampleName": ["S0", "S1"],
+      "protein_Id": ["P1;P2", "P1;P2"],
+      "peptide_Id": ["v0", "v0"],
+      "precursor_Id": ["F0", "F0"],
+      "status": ["assigned", "assigned"],
+      "intensity": [0.2, 0.3],
+      "nr_children": [1, 1]
+    }
+  },
+  "normalized": {
+    "args": {
+      "path": "edge-two-levels.parquet",
+      "level": "protein",
+      "hierarchy": {
+        "protein_Id": "protein_assignment"
+      },
+      "response": "intensity_norm_settings",
+      "factors": [],
+      "ident_q_value": null,
+      "nr_children": null,
+      "columns": []
+    },
+    "calls": ["LFQData$new", "LFQData_from_apb"],
+    "config": {
+      "file_name": "raw.file",
+      "sample_name": "sampleName",
+      "hierarchy": ["protein_Id"],
+      "hierarchy_depth": 1,
+      "factors": [],
+      "factor_depth": 0,
+      "response": "intensity_norm_settings",
+      "ident_q_value": [],
+      "nr_children": "nr_children",
+      "is_transformed": false
+    },
+    "data": {
+      "raw.file": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "sampleName": ["S0", "S1", "S0", "S1", "S0", "S1"],
+      "protein_Id": ["F0", "F0", "F1", "F1", "F2", "F2"],
+      "intensity_norm_settings": [0, 0.1, 0.1, 0.2, 0.2, 0.3],
+      "nr_children": [1, 1, 1, 1, 1, 1]
+    }
+  }
+}
