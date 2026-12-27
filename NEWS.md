@@ -2,6 +2,7 @@
 
 ## prolfquapb 0.1.0
 
+- The bundled web app keeps displaying plots and result tables in open tabs after a server update replaces the previous web files.
 - Keep bounded binomial tests defined for fully detected proteins at zero dispersion. These proteins can now have a p-value of one where the R wrapper reports a missing value. This can change the number of tests used for FDR adjustment.
 - Stabilize confidence intervals and p-values for nested mixed models when the residual variance is close to zero.
 - Run the Julia server and shared TypeScript client in a Linux container on ARM64 or AMD64. Local Julia sessions still listen on loopback by default.
