@@ -5,6 +5,7 @@ struct WaldTest
     fit::FeatureFit
     estimate::Float64
     std_error::Float64
+    variance_unscaled::Float64
     statistic::Float64
     p_value::Float64
     conf_low::Float64
@@ -41,9 +42,10 @@ function wald_tests(linfct::Matrix{Float64}, fit::FeatureFit; confint::Float64 =
     map(axes(linfct, 1)) do k
         l = linfct[k, :]
         estimate = known[k] ? dot(l, fit.coefficients) : NaN
-        se = known[k] && tested ? sqrt(fit.scale * dot(l, fit.cov_unscaled * l)) : NaN
+        unscaled = known[k] && tested ? dot(l, fit.cov_unscaled * l) : NaN
+        se = sqrt(fit.scale * unscaled)
         t = estimate / se
-        WaldTest(fit, estimate, se, t, two_sided_p(t, fit.df_residual), estimate - q * se, estimate + q * se,
+        WaldTest(fit, estimate, se, unscaled, t, two_sided_p(t, fit.df_residual), estimate - q * se, estimate + q * se,
                  function_variance(l, fit.lod_covariance))
     end
 end
@@ -81,6 +83,7 @@ function wald_contrasts(fitted, contrasts::Vector{Pair{String,String}}; keep_zer
     result[!, "sigma"] = [t.fit.sigma for t in tests]
     result[!, "df"] = [t.fit.df_residual for t in tests]
     result[!, "std.error"] = [t.std_error for t in tests]
+    keep_zero && (result[!, "variance.unscaled"] = [t.variance_unscaled for t in tests])
     result[!, "statistic"] = [t.statistic for t in tests]
     result[!, "p.value"] = [t.p_value for t in tests]
     result[!, "conf.low"] = [t.conf_low for t in tests]
@@ -151,12 +154,15 @@ function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95, binomial
             isinf(df_prior) && (df_prior = mean(filter(!isnan, df)) * count(!isnan, sigma) / 10)
         end
         df_total = df .+ df_prior
-        if binomial_bound
+        se = if binomial_bound
             bounded = var_post .< 1
             df_total[bounded] .= Inf
             var_post[bounded] .= 1
+            # The detection GLM can fit perfectly. Recovering this variance as se²/sigma² would give 0/0.
+            sqrt.(g[!, "variance.unscaled"] .* var_post)
+        else
+            sqrt.((g[!, "std.error"] .^ 2 .- lod_variance) .* var_post ./ sigma .^ 2 .+ lod_variance)
         end
-        se = sqrt.((g[!, "std.error"] .^ 2 .- lod_variance) .* var_post ./ sigma .^ 2 .+ lod_variance)
         t = g.estimate ./ se
         q = [t_quantile(confint, d) for d in df_total]
         g[:, "std.error.moderated"] = se

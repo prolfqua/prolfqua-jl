@@ -2,6 +2,8 @@
 
 ## prolfquapb 0.1.0
 
+- Keep bounded binomial tests defined for fully detected proteins at zero dispersion. These proteins can now have a p-value of one where the R wrapper reports a missing value. This can change the number of tests used for FDR adjustment.
+- Stabilize confidence intervals and p-values for nested mixed models when the residual variance is close to zero.
 - Run the Julia server and shared TypeScript client in a Linux container on ARM64 or AMD64. Local Julia sessions still listen on loopback by default.
 - Run differential expression in the shared prolfquapb-web client. Name, reopen, compare and delete analyses, inspect volcano plots and tables, and download contrast Parquet files, workbooks, exploreDE H5AD files and analysis settings.
 - Upload APB ZIPs, restore saved analyses from R or Julia, and download the updated APB. Sample annotations now accept XLSX alongside CSV and TSV.

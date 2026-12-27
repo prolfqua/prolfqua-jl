@@ -16,11 +16,29 @@ function model_data(name, method)
     aggregated ? aggregate_lfqdata(lfq) : lfq, contrasts_of(CASES[name])
 end
 
+# The R wrapper's 0/0 at zero dispersion can depend on BLAS rounding. The supplementary
+# reference uses R's vcov.glm(dispersion = 1) for those rows and p.adjust across the full family.
+function bounded_reference(r, method)
+    ref = read_fixture("peptide_detection_bounded")
+    hurdle = method == "hurdle_nested"
+    name = hurdle ? "binomial_firth_nested" : method
+    ref = ref[ref.model_name .== name, Not(:model_name)]
+    keys = [:protein_Id, :contrast]
+    if hurdle
+        ref = select(ref, keys, "p.value" => "p.value.detection", :FDR => "FDR.detection")
+    end
+    innerjoin(select(r, Not(setdiff(names(ref), string.(keys)))), ref; on = keys, validate = (true, true))
+end
+
 @testset "R parity of $(run["case"]) $(run["run"])" for run in RUNS
     method = NamedTuple(Symbol(k) => v for (k, v) in run["method"])
     lfq, contrasts = model_data(run["case"], method.name)
     table = get_contrasts(build_contrast_analysis(lfq, CASES[run["case"]]["modelstr"], contrasts; method))
     r = read_fixture("$(run["case"])_$(run["run"])_contrasts")
+    if method.name in ("binomial_nested", "binomial_firth_nested", "hurdle_nested")
+        @test nrow(r) == nrow(table)
+        r = bounded_reference(r, method.name)
+    end
     # limpa's protein values are optima, reproducible to about 1e-4 in R itself, and so is the detection curve of
     # `posterior`
     # `two_empty`: several floors p0 near 0 leave the likelihood flat; when its start values move by 1e-14, R's own
@@ -49,11 +67,16 @@ end
             else
                 method.name == "firth" ? 5e-6 : 3e-5
             end
-            @test all(same.(joined[!, col], joined[!, col * "_r"]; atol))
+            agree = same.(joined[!, col], joined[!, col * "_r"]; atol)
+            all(agree) || @info "column $col differs" rows = joined[.!agree, [keys; col; col * "_r"]]
+            @test all(agree)
         end
         @test coalesce.(joined.FDR .< 0.1, false) == coalesce.(joined.FDR_r .< 0.1, false)
     else
-        test_matches(table, r, keys, columns; rtol)
+        # Refitting the rounded weights CSV in R shifts posterior estimates by up to 8e-8.
+        # Near zero use an absolute tolerance for the effect and t statistic only.
+        effect_atol = run["case"] == "weights" && run["run"] == "posterior" ? 8e-8 : 1e-10
+        test_matches(table, r, keys, columns; rtol, effect_atol)
     end
     types = innerjoin(table, r; on = keys, renamecols = "" => "_r")
     @test types.estimate_type == types.estimate_type_r

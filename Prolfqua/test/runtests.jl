@@ -22,12 +22,13 @@ same(a, b; rtol = 1e-8, atol = 1e-10) =
     (ismissing(a) && ismissing(b)) || (!ismissing(a) && !ismissing(b) && isapprox(a, b; rtol = rtol, atol = atol))
 
 "Rows of `julia` and `r` match one to one on `keys`, and agree on `columns`."
-function test_matches(julia::DataFrame, r::DataFrame, keys, columns; rtol = 1e-8)
+function test_matches(julia::DataFrame, r::DataFrame, keys, columns; rtol = 1e-8, effect_atol = 1e-10)
     @test nrow(julia) == nrow(r)
     joined = innerjoin(julia, r; on = keys, renamecols = "" => "_r")
     @test nrow(joined) == nrow(r)
     for c in columns
-        agree = [same(a, b; rtol = rtol) for (a, b) in zip(joined[!, c], joined[!, c * "_r"])]
+        atol = c in ("estimate", "statistic") ? effect_atol : 1e-10
+        agree = [same(a, b; rtol, atol) for (a, b) in zip(joined[!, c], joined[!, c * "_r"])]
         all(agree) ||
             @info "column $c differs" first_rows = joined[findall(.!agree)[1:min(3, end)], [keys; c; c * "_r"]]
         @test all(agree)

@@ -33,19 +33,12 @@ function mixed_fit(X, y, child, sample)
         c = components(theta)
         c.rss > 0 ? c.logdet + df * log(c.rss / df) : Inf
     end
-    function score(theta, sigma)
-        c = components(theta)
-        variance = sigma^2
-        residual = R' * (r - R * c.u)
-        diagP = diag(A) - vec(sum((A * c.W) .* A; dims = 2))
-        [2 * theta[i] * (sum(diagP[idx]) - sum(abs2, residual[idx]) / variance)
-         for (i, idx) in enumerate(blocks)]
-    end
     # lme4::nloptwrap uses derivative-free BOBYQA and nonnegative relative standard deviations.
     opt = NLopt.Opt(:LN_BOBYQA, 2)
     NLopt.lower_bounds!(opt, 0.0)
     NLopt.xtol_abs!(opt, 1e-8)
-    NLopt.ftol_abs!(opt, 1e-8)
+    # Near zero residual variance, a small change in deviance can still move the variance components.
+    NLopt.ftol_abs!(opt, 1e-10)
     NLopt.maxeval!(opt, 100_000)
     # lme4 orders grouping factors by descending level count before fitting.
     NLopt.min_objective!(opt, (t, _) -> objective(nsample > nchild ? reverse(t) : t))
@@ -58,30 +51,32 @@ function mixed_fit(X, y, child, sample)
     c = components(theta)
     sigma = sqrt(c.rss / df)
     beta = initial.coefficients - B * c.u
-    # Satterthwaite degrees of freedom use the Hessian of the unprofiled REML deviance.
-    function evaluate(par)
-        t, s = par[1:2], par[3]
-        fit = components(t)
-        cov = s^2 .* (initial.cov_unscaled + B * fit.W * B')
-        g = [score(t, s); 2 * (df - fit.rss / s^2) / s]
-        cov, g
-    end
-    par = [theta; sigma]
+    # Differentiate the unprofiled REML deviance and fixed-effect covariance analytically.
+    # For block I of random effects, dW/dtheta_i = 2 theta_i Q[I,:]' Q[I,:].
+    # This avoids subtracting nearly equal covariance matrices in the Satterthwaite calculation.
+    Q = I - A * c.W
+    S = Symmetric(Q * A)
+    q = R' * (r - R * c.u)
+    projected = B * Q'
+    cov = sigma^2 .* (initial.cov_unscaled + B * c.W * B')
     H, jac = zeros(3, 3), Matrix{Float64}[]
-    for i in 1:3
-        h = eps()^(1/3) * max(abs(par[i]), 0.01)
-        delta = zeros(3)
-        delta[i] = h
-        hi, ghi = evaluate(par + delta)
-        lo, glo = evaluate(par - delta)
-        H[:, i] = (ghi - glo) / (2h)
-        push!(jac, (hi - lo) / (2h))
+    for (i, rows) in enumerate(blocks)
+        t = theta[i]
+        H[i, i] = 2 * (sum(diag(S)[rows]) - sum(abs2, q[rows]) / sigma^2)
+        for (j, cols) in enumerate(blocks)
+            block = S[rows, cols]
+            H[i, j] -= 4 * t * theta[j] * (sum(abs2, block) - 2 * dot(q[rows], block * q[cols]) / sigma^2)
+        end
+        H[i, 3] = H[3, i] = 4 * t * sum(abs2, q[rows]) / sigma^3
+        P = projected[:, rows]
+        push!(jac, 2t * sigma^2 * (P * P'))
     end
+    H[3, 3] = 4df / sigma^2
+    push!(jac, 2 * cov / sigma)
     L = eigen(Symmetric((H + H') / 2))
     positive = L.values .> 1e-8
     vectors = L.vectors[:, positive]
     parameter_cov = vectors * Diagonal(2 ./ L.values[positive]) * vectors'
-    cov = sigma^2 .* (initial.cov_unscaled + B * c.W * B')
     (; beta, cov, sigma, jac, parameter_cov)
 end
 

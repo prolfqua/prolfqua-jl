@@ -53,6 +53,9 @@ function check_model_families(normalized, contrasts, dir)
         @test a.protein_Id == b.protein_Id
         @test a.contrast == b.contrast
         @test a.estimate_type == b.estimate_type
+        if method == "hurdle_nested"
+            @test isequal(a.hurdle_components, b.hurdle_components)
+        end
         significant(t) = coalesce.((t.FDR .< 0.1) .& (abs.(t.estimate) .> 1), false)
         @test significant(a) == significant(b)
         for key in ("estimate", "p.value", "FDR")

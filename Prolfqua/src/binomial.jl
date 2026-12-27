@@ -79,7 +79,12 @@ function detection_counts(lfq, modelstr, contrasts, prior; nested)
     end
     sample = SampleDesign(design, X, collect(1:n))
     fitted = FittedFeatures(unique(grid.keys[!, keys]), predictors(formula), fits, fill(sample, length(groups)))
-    wald_contrasts(fitted, contrasts; keep_zero = true), informative
+    tests = wald_contrasts(fitted, contrasts; keep_zero = true)
+    informative_rows = repeat(informative; inner = length(contrasts))
+    # With partial detection, R leaves a zero-dispersion test undefined. Counting it as
+    # p = 1 would add a component to Fisher's test and change the combined p-value.
+    tests[informative_rows .& iszero.(tests.sigma), "variance.unscaled"] .= NaN
+    tests, informative_rows
 end
 
 function fit_contrasts(f::BinomialFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
@@ -93,7 +98,7 @@ function fit_contrasts(::FirthFacade, lfq::LFQData, modelstr::AbstractString, co
     tests, _ = detection_counts(lfq, modelstr, contrasts, nothing; nested = false)
     tests[!, "std.error.unmoderated"] = tests[!, "std.error"]
     tests[!, "df.unmoderated"] = tests.df
-    select!(tests, Not(["sigma_borrowed", "lod.variance", "lod_weight_sum"]))
+    select!(tests, Not(["sigma_borrowed", "lod.variance", "lod_weight_sum", "variance.unscaled"]))
     adjust_p_values(tests)
 end
 
@@ -103,7 +108,7 @@ function fit_contrasts(::HurdleFacade, lfq::LFQData, modelstr::AbstractString, c
     keys = [relevant_hierarchy_keys(lfq); "contrast"]
     detection = select(counts, keys, :estimate => "estimate.detection", "p.value" => "p.value.detection",
                        :FDR => "FDR.detection")
-    detection.informative = repeat(informative; inner = length(contrasts))
+    detection.informative = informative
     fit = build_contrast_analysis(aggregate_lfqdata(lfq), modelstr, contrasts; method = "lm_impute")
     intensity = select(fit.contrast_table, Not("model_name"))
     rename!(intensity, "p.value" => "p.value.intensity", "FDR" => "FDR.intensity")
