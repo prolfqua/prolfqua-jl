@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM scratch AS ui
-ADD web/ui/prolfquapb-web-0.1.3.tgz /ui/
+ADD web/ui/prolfquapb-web-0.1.4.tgz /ui/
 
 FROM julia:1.13.5-bookworm@sha256:e374daa20881d2921e5b8468d32263ae2f0fb9cbede57efee813d5062bd37a6e
 WORKDIR /opt/prolfqua-jl

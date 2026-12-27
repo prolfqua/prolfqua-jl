@@ -2,7 +2,7 @@
 
 ## prolfquapb 0.1.0
 
-- The `prolfquapb-jl` image serves the shared interface, assets and workspace links independently at `/prolfqua/julia` behind the portal.
+- The `prolfquapb-jl` image serves the shared interface, including its logos and workspace links, independently at `/prolfqua/julia` behind the portal.
 
 - Compare log₂ fold changes and FDRs side by side for matched proteins or peptides in one contrast. Choose a pair when comparing three or more analyses.
 - Select a volcano point to locate its row or select a row to highlight its point. Table filters update the volcano.
