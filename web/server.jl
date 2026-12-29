@@ -4,6 +4,7 @@ using ApbCatalog, DataFrames
 import DuckDB, YAML, XLSX, ZipFile, HDF5, Clustering
 using CSV, HTTP, JSON, LinearAlgebra, Random, Statistics
 using Prolfqua, prolfquapb
+import ProlfquaNormalization
 
 const WEB = normpath(joinpath(@__DIR__, "../../prolfquapb/web"))
 const DIST = get(ENV, "PROLFQUAPB_UI", normpath(joinpath(@__DIR__, "../../prolfquapb-web/dist")))

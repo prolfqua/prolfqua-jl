@@ -8,6 +8,8 @@ Keep `prolfqua-jl`, `prolfquapb-web` and `prolfquapb` as siblings. The server re
 
 Both analysis backends read APB Parquet. If your APB result is in MuData (HDF5), run `apb2 reformat scored.h5mu result.parquet` before staging it. The Julia server requires no converter at runtime.
 
+When upgrading an existing web environment, run `julia --project=web -e 'using Pkg; Pkg.resolve()'` from the repository root to include the new normalization dependency.
+
 Build the client once with Node 22.12 or newer, or set `PROLFQUAPB_UI` to the absolute path of a packaged `dist` directory. From the parent directory, run
 
 ```sh
@@ -44,7 +46,7 @@ The Overview uses the sample QC staged by the R app for benchmarks. For uploaded
 
 Open **CPTAC study 6** and choose **Normalization**. The VSN preview uses 8,376 peptides after filtering and attributes 18.8% of the pooled variance to the sample groups. Choose another normalization to compare results on the same subset. The preview uses the current sample selection, including unsaved edits. It leaves the saved annotation, APB and fitted analyses untouched.
 
-Julia runs VSN, robust scaling, low-CV robust scaling and log2 previews in a background task. These include density plots, mean–SD trends, variability, a heatmap, PCA and an optional within-group null-split check with limma. The two older Q Exactive FragPipe ion examples have unrecognized catalog rules. Their Overview is available, but normalization requires a recognized measurement mapping.
+Julia previews VSN (default), robust scaling, low-CV robust scaling, log₂ only, TIC, median scaling, PQN, RLR, RlrMA and LoessF in a background task. The web environment loads [ProlfquaNormalization.jl](https://github.com/prolfqua/ProlfquaNormalization.jl) for the six additional methods. Differential expression uses the selected method. These include density plots, mean–SD trends, variability, a heatmap, PCA and an optional within-group null-split check with limma. The two older Q Exactive FragPipe ion examples have unrecognized catalog rules. Their Overview is available, but normalization requires a recognized measurement mapping.
 
 VSN fits the default affine, single-stratum model with seven rounds of trimming, using LBFGSB.jl. The optimizer can follow a different path from R's L-BFGS-B. In the diaPASEF Spectronaut benchmark the filtered peptide matrix matched R exactly, and the normalized values differed by up to 0.0154 log₂ units. For CPTAC the maximum difference was below 4 × 10⁻¹⁴.
 

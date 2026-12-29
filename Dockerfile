@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM scratch AS ui
-ADD web/ui/prolfquapb-web-0.1.4.tgz /ui/
+ADD web/ui/prolfquapb-web-0.1.5.tgz /ui/
 
 FROM julia:1.13.5-bookworm@sha256:e374daa20881d2921e5b8468d32263ae2f0fb9cbede57efee813d5062bd37a6e
 WORKDIR /opt/prolfqua-jl
@@ -10,7 +10,7 @@ COPY prolfquapb/ prolfquapb/
 COPY web/Project.toml web/
 RUN julia --project=web -e 'using Pkg; Pkg.instantiate(; allow_autoprecomp=false); Pkg.precompile(; strict=true)'
 # Pkg can install a git checkout in a directory readable only by the build user.
-RUN chmod -R a+rX /opt/depot/packages/ApbCatalog
+RUN chmod -R a+rX /opt/depot/packages/ApbCatalog /opt/depot/packages/ProlfquaNormalization
 
 ENV PROLFQUAPB_UI=/opt/ui PROLFQUAPB_HOST=0.0.0.0 PORT=8000 HOME=/data/tmp TMPDIR=/data/tmp \
     JULIA_DEPOT_PATH=/data/tmp/depot:/opt/depot:

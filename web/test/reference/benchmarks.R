@@ -27,6 +27,8 @@ for (entry in jsonlite::read_json(file.path(examples, "index.json"))) {
 }
 
 source(file.path(web, "server", "normalization.R"))
+source(file.path(web, "server", "validation.R"))
+library(prolfquanormalization)
 for (id in c("CPTAC_MaxQuant", "QExactive_MaxQuant")) {
   folder <- file.path(examples, id)
   rows <- jsonlite::read_json(file.path(folder, "annotation.json"), simplifyVector = TRUE)
@@ -34,7 +36,7 @@ for (id in c("CPTAC_MaxQuant", "QExactive_MaxQuant")) {
   if (calibration) {
     rows <- rows[nrow(rows):2, ]
   }
-  methods <- if (calibration) "robscale" else c("vsn", "robscale_lowcv", "log2", "robscale")
+  methods <- if (calibration) "robscale" else normalizations
   for (method in methods) {
     request <- list(samples = rows, values = "peptide", normalization = method, calibration = calibration)
     preview <- normalization_preview(folder, request)

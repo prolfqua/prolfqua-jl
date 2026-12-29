@@ -56,7 +56,7 @@ function test_normalization(url, id, rows, reference)
     request("POST", path, 422; data = "{}")
     request("GET", "$path/nonexistent", 409)
     previous = nothing
-    for method in (cptac ? ["vsn", "robscale_lowcv", "log2", "robscale"] : ["robscale"])
+    for method in (cptac ? BenchmarkServer.NORMALIZATIONS : ("robscale",))
         job = JSON.parse(request("POST", path, 202; data = body(method)))
         @test job.state == "queued"
         if method == "vsn"

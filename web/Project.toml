@@ -9,6 +9,7 @@ HTTP = "cd3eb016-35fb-5094-929b-558a96fad6f3"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Prolfqua = "8b5f3c2e-6a1d-4c8e-9f7a-2d4e6b8c0a13"
+ProlfquaNormalization = "d15fcf3d-c090-46ca-b817-6bde3aa8f256"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 XLSX = "fdbf4ff8-1666-58a4-91e7-1b58723a45e0"
@@ -19,6 +20,7 @@ prolfquapb = "1e84d435-ba5e-408e-8066-93612840396a"
 [sources]
 ApbCatalog = {rev = "15eeb4ef2775e50b3c956eba8e1f5464005349ae", url = "https://github.com/anndata-omics-bridge/ApbCatalog.jl.git"}
 Prolfqua = {path = "../Prolfqua"}
+ProlfquaNormalization = {url = "https://github.com/prolfqua/ProlfquaNormalization.jl.git", rev = "88219de25641c5890a260f25f590fc04b24b72fe"}
 prolfquapb = {path = "../prolfquapb"}
 
 [compat]
@@ -35,6 +37,7 @@ HTTP = "1.11"
 JSON = "1"
 LinearAlgebra = "1.12"
 Prolfqua = "0.1"
+ProlfquaNormalization = "0.1"
 Random = "1.11"
 Statistics = "1.11"
 julia = "1.12"

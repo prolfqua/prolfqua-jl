@@ -1,4 +1,4 @@
-const NORMALIZATIONS = ("vsn", "robscale", "robscale_lowcv", "log2")
+const NORMALIZATIONS = ("vsn", "robscale", "robscale_lowcv", "log2", "tic", "median", "pqn", "rlr", "rlrma", "loessf")
 
 # One immutable request per workspace. Only the most recent preview is kept,
 # outside the APB directory and the list of fitted analyses.
