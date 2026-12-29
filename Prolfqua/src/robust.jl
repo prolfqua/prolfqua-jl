@@ -53,4 +53,6 @@ function fit_contrasts(::RLMFacade, lfq::LFQData, modelstr::AbstractString, cont
     select!(moderated_wald_contrasts(fitted, contrasts, modelstr), Not("lod_weight_sum"))
 end
 
-register_facade("rlm", lfq -> RLMFacade())
+register_facade("rlm", lfq -> RLMFacade();
+                label = "Robust linear model",
+                description = "Reduce the influence of outlying observations in each linear fit.")

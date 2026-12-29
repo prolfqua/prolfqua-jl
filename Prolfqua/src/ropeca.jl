@@ -109,5 +109,11 @@ function fit_contrasts(f::RopecaFacade, lfq::LFQData, modelstr::AbstractString, 
     adjust_p_values(result)
 end
 
-register_facade("ropeca_nested", lfq -> RopecaFacade(false))
-register_facade("ropecaV2_nested", lfq -> RopecaFacade(true))
+register_facade("ropeca_nested", lfq -> RopecaFacade(false);
+                label = "ROPECA",
+                description = "Combine peptide-level evidence into protein-level contrasts.",
+                needs = "nested")
+register_facade("ropecaV2_nested", lfq -> RopecaFacade(true);
+                label = "ROPECA v2",
+                description = "Combine peptide contrasts using the second ROPECA procedure.",
+                needs = "nested")

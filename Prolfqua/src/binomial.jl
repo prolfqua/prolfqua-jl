@@ -7,8 +7,6 @@ end
 struct FirthFacade <: AbstractFacade end
 struct HurdleFacade <: AbstractFacade end
 
-needs_log(::Union{BinomialFacade,FirthFacade}) = false
-
 function binomial_deviance(y, mu, trials)
     term(a, b) = iszero(a) ? 0.0 : a * log(a / b)
     2 * sum(trials .* (term.(y, mu) .+ term.(1 .- y, 1 .- mu)))
@@ -130,8 +128,20 @@ end
 
 register_facade("binomial_nested",
     (lfq; prior_count = 0.1, binomial_bound = true) -> BinomialFacade(prior_count, binomial_bound);
-    params = (prior_count = 0.1, binomial_bound = true))
+                label = "Binomial detection",
+                description = "Compare peptide detection counts between groups for each protein.",
+                needs = "nested", needs_log = false,
+                params = (prior_count = 0.1, binomial_bound = true))
 register_facade("binomial_firth_nested", (lfq; binomial_bound = true) -> BinomialFacade(nothing, binomial_bound);
+                label = "Firth binomial detection",
+                description = "Compare peptide detection counts with bias-reduced logistic regression.",
+                needs = "nested", needs_log = false,
                 params = (binomial_bound = true,))
-register_facade("firth", lfq -> FirthFacade())
-register_facade("hurdle_nested", lfq -> HurdleFacade())
+register_facade("firth", lfq -> FirthFacade();
+                label = "Firth logistic regression",
+                description = "Compare detection across groups with bias-reduced logistic regression.",
+                needs_log = false)
+register_facade("hurdle_nested", lfq -> HurdleFacade();
+                label = "Hurdle model",
+                description = "Combine peptide detection and intensity evidence for protein differences.",
+                needs = "nested")

@@ -48,12 +48,19 @@ function moderated_wald_contrasts(fitted, contrasts::Vector{Pair{String,String}}
 end
 
 const FACADE_REGISTRY = Dict{String,NamedTuple}()
+const DF_METHODS = ("observed", "borrowed")
+const BORROW_METHODS = ("sigma", "vcov")
 
 """
-    register_facade(name, constructor; params)
+    register_facade(name, constructor; params, label, description, needs, needs_log, choices, package)
 
 Register a modelling method: `constructor(lfq; params...)` returns an `AbstractFacade`; `params` lists the method's
 parameters with their defaults (a function of the LFQData where the default depends on it).
+
+Set `needs` to "nested" for child-level input and parent-level results. Set `needs_log = false` for
+detection methods. Supply text with `label` and `description`, and parameter options with a named tuple
+such as `choices = (strategy = ("fast", "full"),)`. Set `standard_contrasts = false` for results outside
+the standard estimate, p-value and FDR contract. `imputes` marks fits using the common detection-limit model.
 
 A package that adds a method registers it in its `__init__` function, which runs when the package is loaded:
 
@@ -66,15 +73,53 @@ end
 
 At the top level of a module the call runs only while the package is precompiled, and the method is not there afterwards.
 """
-function register_facade(name::String, constructor; params::NamedTuple = NamedTuple())
-    FACADE_REGISTRY[name] = (constructor = constructor, params = params)
+function register_facade(name::String, constructor; params::NamedTuple = NamedTuple(),
+                         label::String = name, description::String = "", needs::String = "aggregated",
+                         needs_log::Bool = true, choices::NamedTuple = NamedTuple(),
+                         package::String = string(nameof(parentmodule(typeof(constructor)))),
+                         standard_contrasts::Bool = true, imputes::Bool = false)
+    needs in ("aggregated", "nested") || throw(ArgumentError("Expected aggregated or nested input."))
+    isempty(label) && throw(ArgumentError("A method needs a label."))
+    for (key, values) in pairs(choices)
+        haskey(params, key) && params[key] in values || throw(ArgumentError("Invalid default for $key."))
+    end
+    FACADE_REGISTRY[name] = (; constructor, params, label, description, needs, needs_log, package,
+                             choices, standard_contrasts, imputes)
     nothing
+end
+
+"Return a registered facade's input requirements, constructor and parameter metadata, or nothing."
+lookup_facade(name::AbstractString) = get(FACADE_REGISTRY, name, nothing)
+
+function parameter_schema(key, value, choices)
+    if haskey(choices, key)
+        return (; type = "string", enum = collect(choices[key]), default = value)
+    elseif key === :weights && value == "nr_children_col(lfqdata)"
+        return (; type = ["string", "null"], minLength = 1)
+    elseif isnothing(value)
+        return (; type = ["number", "null"])
+    end
+    kind = value isa Bool ? "boolean" : value isa Integer ? "integer" : value isa Real ? "number" : "string"
+    (; type = kind, default = value)
+end
+
+"JSON Schema for the method object accepted by a registered facade. Omitting a parameter uses its model default."
+function facade_schema(name::AbstractString)
+    entry = lookup_facade(name)
+    isnothing(entry) && throw(ArgumentError("Unknown method $name."))
+    properties = Dict{String,Any}("name" => Dict("type" => "string", "const" => name))
+    for (key, value) in pairs(entry.params)
+        properties[string(key)] = parameter_schema(key, value, entry.choices)
+    end
+    (; type = "object", required = ["name"], properties, additionalProperties = false)
 end
 
 "Registered modelling methods with their parameters."
 list_facades() = Dict(name => entry.params for (name, entry) in FACADE_REGISTRY)
 
 register_facade("lm", (lfq; weights = nr_children_col(lfq)) -> LMFacade(weights);
+                label = "Linear model",
+                description = "Fit each feature separately and moderate the residual variances.",
                 params = (weights = "nr_children_col(lfqdata)",))
 
 "Result of `build_contrast_analysis`: the method, its input and the contrast table."
@@ -109,15 +154,13 @@ function build_contrast_analysis(lfqdata::LFQData, modelstr::AbstractString, con
     contrast_pairs = Pair{String,String}[String(k) => String(v) for (k, v) in contrasts]
     isempty(contrast_pairs) && throw(ArgumentError("contrasts must not be empty"))
     facade = entry.constructor(lfqdata; params...)
-    needs_log(facade) && assert_log_scale(lfqdata)
+    entry.needs_log && assert_log_scale(lfqdata)
     table = fit_contrasts(facade, lfqdata, modelstr, contrast_pairs)
     table = table[.!isnan.(table.estimate), :]
     insertcols!(table, 1, "model_name" => fill(name, nrow(table)))
     select!(table, "model_name", "estimate_type", Not(["model_name", "estimate_type"]))
     ContrastAnalysis(name, facade, lfqdata, String(modelstr), contrast_pairs, table)
 end
-
-needs_log(::AbstractFacade) = true
 
 "Contrast table of an analysis; missing values as `missing`."
 get_contrasts(a::ContrastAnalysis) = mapcols(c -> eltype(c) <: AbstractFloat ? to_missing.(c) : c, a.contrast_table)

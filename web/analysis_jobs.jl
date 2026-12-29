@@ -1,49 +1,54 @@
 const NAME = r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\z"
 valid_name(x) = x isa String && occursin(NAME, x)
-const CHOICES = Dict("df_method" => ["observed", "borrowed"], "borrow_method" => ["sigma", "vcov"],
-                     "lod_weight" => ["rescue", "rescue_empty", "detection", "detection_p0_sample", "tobit", "posterior"])
-
 function method_catalog()
-    entries = list_facades()
-    map(sort!(collect(keys(entries)))) do name
-        props = Dict{String,Any}("name" => Dict("type" => "string", "const" => name))
-        for (key, value) in pairs(entries[name])
-            k = String(key)
-            props[k] = if haskey(CHOICES, k)
-                (; type = "string", enum = CHOICES[k], default = value)
-            elseif key === :weights
-                (; type = ["string", "null"], minLength = 1)
-            elseif isnothing(value)
-                (; type = ["number", "null"])
-            else
-                (; type = value isa Bool ? "boolean" : "number", default = value)
-            end
-        end
-        schema = (; type = "object", required = ["name"], properties = props, additionalProperties = false)
-        (; name, needs = endswith(name, "_nested") ? "nested" : "aggregated", schema)
+    methods = NamedTuple[]
+    for name in sort!(collect(keys(list_facades())))
+        entry = lookup_facade(name)
+        entry.standard_contrasts || continue
+        push!(methods, (; name, entry.label, entry.description, entry.package, entry.needs,
+                         entry.needs_log, schema = facade_schema(name)))
     end
+    methods
 end
 
-function validate_method(method)
+function input_modes(info, methods = method_catalog())
+    modes = NamedTuple[]
+    function add(id, label, level, values, needs = "aggregated")
+        ids = [m.name for m in methods if m.needs == needs]
+        isempty(ids) && return
+        preferred = needs == "nested" ? "ropeca_nested" : "lm_impute"
+        push!(modes, (; id, label, level, values, methods = ids,
+                       defaultMethod = preferred in ids ? preferred : first(ids)))
+    end
+    if haskey(info.levels, "peptide") || haskey(info.levels, "peptidoform_ion")
+        protein = isnothing(get(info, "inference", nothing)) ? "Proteins" : "Prozor groups"
+        add("aggregate", "$protein · median polish", "protein", "peptide")
+        add("nested", "$protein · nested model", "protein", "peptide", "nested")
+        add("peptide", "Peptides", "peptide", "peptide")
+    end
+    haskey(info.levels, "protein") && add("software", "Proteins · software values", "protein", "protein")
+    modes
+end
+
+function valid_parameter(prop, value)
+    haskey(prop, :enum) && return value in prop.enum
+    types = prop.type isa String ? (prop.type,) : prop.type
+    isnothing(value) && return "null" in types
+    value isa Bool && return "boolean" in types
+    value isa String && return "string" in types && length(value) >= get(prop, :minLength, 0)
+    value isa Real && isfinite(value) && ("number" in types || ("integer" in types && isinteger(value)))
+end
+
+function validate_method(method, methods = method_catalog())
     invalid = RequestError(422, "Invalid method settings.")
     method isa AbstractDict || throw(invalid)
     name = get(method, "name", nothing)
-    entry = get(list_facades(), name, nothing)
-    isnothing(entry) && throw(RequestError(422, "Unknown method."))
-    for (key, val) in method
+    index = findfirst(m -> m.name == name, methods)
+    isnothing(index) && throw(RequestError(422, "Unknown method."))
+    properties = methods[index].schema.properties
+    for (key, value) in method
         key == "name" && continue
-        key in String.(keys(entry)) || throw(invalid)
-        default = getproperty(entry, Symbol(key))
-        ok = if haskey(CHOICES, key)
-            val in CHOICES[key]
-        elseif key == "weights"
-            isnothing(val) || (val isa String && !isempty(val))
-        elseif default isa Bool
-            val isa Bool
-        else
-            (isnothing(default) && isnothing(val)) || (val isa Real && !(val isa Bool) && isfinite(val))
-        end
-        ok || throw(invalid)
+        haskey(properties, key) && valid_parameter(properties[key], value) || throw(invalid)
     end
 end
 
@@ -57,12 +62,12 @@ function validate_fit(root, input)
     length(labels) >= 2 || throw(RequestError(422, "Assign every included run to a group."))
     options = input.settings
     options isa AbstractDict && issetequal(keys(options), ["level", "values", "method", "normalization"]) &&
-        options.level in ("peptide", "protein") && options.values in ("peptide", "protein") &&
         options.normalization in NORMALIZATIONS || throw(invalid)
-    validate_method(options.method)
-    endswith(options.method.name, "_nested") && (options.level != "protein" || options.values != "peptide") &&
-        throw(RequestError(422, "Nested methods need peptide values and protein output."))
-    options.level == "peptide" && options.values != "peptide" && throw(invalid)
+    methods = method_catalog()
+    validate_method(options.method, methods)
+    modes = input_modes(JSON.parsefile(joinpath(root, "info.json")), methods)
+    any(m -> options.level == m.level && options.values == m.values && options.method.name in m.methods, modes) ||
+        throw(RequestError(422, "Method unavailable for this report and input."))
     terms = Dict(label => Float64.(labels .== label) for label in labels)
     input.contrasts isa Vector && !isempty(input.contrasts) || throw(invalid)
     for item in input.contrasts

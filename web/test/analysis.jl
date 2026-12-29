@@ -46,7 +46,7 @@ function check_model_families(normalized, contrasts, dir)
     @test length(files) == 12
     @testset "$(filename)" for filename in files
         method = splitext(filename)[1]
-        model = endswith(method, "_nested") ? peptides : proteins
+        model = lookup_facade(method).needs == "nested" ? peptides : proteins
         fit = build_contrast_analysis(model, "~ G_", contrasts; method)
         a = sort!(get_contrasts(fit), [:protein_Id, :contrast])
         b = sort!(CSV.read(joinpath(dir, filename), DataFrame; stringtype = String), [:protein_Id, :contrast])
@@ -125,5 +125,21 @@ end
         B.remove_analysis(root, "first")
         @test only(B.job_states(root)).name == "second"
         B.zip_result(joinpath(root, "result.parquet"), joinpath(out, "julia.zip"))
+
+        register_facade("child_pair", lfq -> Prolfqua.RopecaFacade(false); needs = "nested", label = "Child pairs")
+        try
+            modes = B.describe(root).inputModes
+            @test only(m.id for m in modes if "child_pair" in m.methods) == "nested"
+            request.settings["method"] = JSON.parse("""{"name":"child_pair"}""")
+            B.validate_fit(root, request)
+            @test B.write_analysis(root, "third", request).rows > 0
+            steps = JSON.parsefile(joinpath(root, "result.parquet/prolfquapb/third/record.json")).steps
+            @test !any(step -> step.call == "aggregate_lfqdata", steps)
+            @test only(step for step in steps if step.call == "build_model").args.name == "child_pair"
+            request.settings["level"] = "peptide"
+            @test_throws B.RequestError B.validate_fit(root, request)
+        finally
+            delete!(Prolfqua.FACADE_REGISTRY, "child_pair")
+        end
     end
 end

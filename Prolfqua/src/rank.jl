@@ -131,7 +131,13 @@ function fit_contrasts(f::RankFacade, lfq::LFQData, modelstr::AbstractString, co
     moderated_wald_contrasts(fitted, contrasts, modelstr)
 end
 
-register_facade("rfit", lfq -> RankFacade(false, nothing, "observed"))
+register_facade("rfit", lfq -> RankFacade(false, nothing, "observed");
+                label = "Rank regression",
+                description = "Estimate effects by rank-based regression.")
 register_facade("rfit_impute", (lfq; lod = nothing, df_method = "observed") ->
-    RankFacade(true, checked_lod(lod), checked_option("df_method", df_method, ("observed", "borrowed")));
-    params = (lod = nothing, df_method = "observed"))
+    RankFacade(true, checked_lod(lod), checked_option("df_method", df_method, DF_METHODS));
+                label = "Rank regression with imputation",
+                description = "Combine rank regression with detection-limit estimates for missing groups.",
+                imputes = true,
+                choices = (df_method = DF_METHODS,),
+                params = (lod = nothing, df_method = "observed"))

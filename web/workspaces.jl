@@ -12,6 +12,7 @@ function describe(root::AbstractString)
     state = JSON.parsefile(joinpath(root, "info.json"))
     state["id"] = basename(root)
     state["jobs"] = job_states(root)
+    state["inputModes"] = input_modes(state)
     state
 end
 

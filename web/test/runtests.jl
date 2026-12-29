@@ -3,6 +3,33 @@ include("../server.jl")
 using .BenchmarkServer: WEB, DIST, group_stats, density_curve, start, sweep
 include("normalization.jl")
 
+@testset "Server uses registered parameter types and compatible models" begin
+    server = BenchmarkServer
+    register_facade("pair", identity; needs = "nested", label = "Child pairs",
+                    params = (tag = "example", iterations = 4, run = true, scale = 0.5),
+                    choices = (tag = ("example", "demo"),))
+    register_facade("custom_output", identity; standard_contrasts = false)
+    try
+        methods = server.method_catalog()
+        @test all(m -> m.name != "custom_output", methods)
+        pair = only(m for m in methods if m.name == "pair")
+        @test pair.label == "Child pairs"
+        info = JSON.parse("""{"levels":{"peptidoform_ion":3},"inference":{}}""")
+        mode = only(server.input_modes(info, [pair]))
+        @test mode.defaultMethod == "pair"
+        @test mode.label == "Prozor groups · nested model"
+        @test isempty(server.input_modes(JSON.parse("""{"levels":{"protein":3}}"""), [pair]))
+        valid = Dict{String,Any}("name" => "pair", "iterations" => 3, "tag" => "demo", "scale" => 1, "run" => true)
+        @test isnothing(server.validate_method(valid))
+        for invalid in ("iterations" => 1.5, "tag" => "unknown", "run" => 1, "scale" => true, "extra" => 1)
+            @test_throws server.RequestError server.validate_method(merge(valid, Dict(invalid)))
+        end
+    finally
+        delete!(Prolfqua.FACADE_REGISTRY, "pair")
+        delete!(Prolfqua.FACADE_REGISTRY, "custom_output")
+    end
+end
+
 function request(method, url, status = 200; data = "", headers = [])
     r = HTTP.request(method, url, headers, data; status_exception = false, retry = false)
     @test r.status == status
@@ -206,7 +233,9 @@ end
             request("POST", "$api/workspaces", 422)
             request("POST", "$api/workspaces?example=QExactive_MaxQuant", 403;
                     headers = ["Origin" => "https://example.org"])
-            @test Set(m.name for m in JSON.parse(request("GET", "$api/methods"))) == Set(keys(Prolfqua.list_facades()))
+            methods = JSON.parse(request("GET", "$api/methods"))
+            @test Set(m.name for m in methods) == Set(id for id in keys(list_facades())
+                                                       if lookup_facade(id).standard_contrasts)
             examples = JSON.parse(request("GET", "$api/examples"))
             @test length(examples) == 12
             @testset "$(example.id)" for example in examples

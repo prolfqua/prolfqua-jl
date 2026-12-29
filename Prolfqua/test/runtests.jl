@@ -118,6 +118,19 @@ end
 
 @testset "facade registry" begin
     @test haskey(list_facades(), "lm")
+    @test isnothing(lookup_facade("unknown"))
+    @test_throws ArgumentError facade_schema("unknown")
+    @test_throws ArgumentError register_facade("invalid", identity; needs = "unknown")
+    for (name, params) in list_facades()
+        entry = lookup_facade(name)
+        @test entry.needs in ("aggregated", "nested")
+        @test entry.package == "Prolfqua"
+        @test !isempty(entry.label) && !isempty(entry.description)
+        @test entry.params == params
+        @test issetequal(keys(facade_schema(name).properties), ["name"; collect(string.(keys(params)))])
+    end
+    @test facade_schema("lm").properties["weights"].type == ["string", "null"]
+    @test facade_schema("lm_impute").properties["df_method"].enum == ["observed", "borrowed"]
     lfq = LFQData(read_fixture("protein_input"), config_of(CASES["protein"]))
     @test_throws ArgumentError build_contrast_analysis(lfq, "~ group_", ["a" => "group_A - group_Ctrl"]; method = "nope")
     @test_throws ArgumentError build_contrast_analysis(lfq, "~ group_", ["a" => "group_A - group_Ctrl"];
@@ -140,7 +153,7 @@ end
         write(joinpath(folder, "src", "AddsMethod.jl"), """
               module AddsMethod
               using Prolfqua
-              __init__() = register_facade("added_lm", lfq -> Prolfqua.LMFacade(nothing))
+              __init__() = register_facade("added_lm", lfq -> Prolfqua.LMFacade(nothing); label = "Added model")
               end
               """)
         push!(LOAD_PATH, packages)

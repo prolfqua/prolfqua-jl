@@ -1,6 +1,8 @@
 # Keep model construction independent of HTTP, job state and exports.
 function fit_dea(result::ParsedLevels, samples, contrasts; level, values, normalization, method)
-    nested = endswith(method.name, "_nested")
+    entry = lookup_facade(method.name)
+    isnothing(entry) && throw(ArgumentError("Unknown method $(method.name)."))
+    nested = entry.needs == "nested"
     level in ("peptide", "protein") && values in ("peptide", "protein") ||
         throw(ArgumentError("Invalid level or input."))
     level == "peptide" && values != "peptide" && throw(ArgumentError("Peptide output needs peptide input."))

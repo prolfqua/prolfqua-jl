@@ -133,10 +133,11 @@ function write_analysis(root::AbstractString, name::AbstractString, request)
         CSV.write(joinpath(folder, "annotation.tsv"), design_table(request); delim = '\t', quotestrings = true)
         steps = Any[(call = "LFQData_from_apb", args = (; level = analysis.source, assignment = analysis.assignment)),
                     (call = "transform_lfqdata", args = (; method = options.normalization))]
-        options.level != options.values && !endswith(method.name, "_nested") &&
+        entry = lookup_facade(method.name)
+        options.level != options.values && entry.needs == "aggregated" &&
             push!(steps, (call = "aggregate_lfqdata", args = (; method = "medpolish")))
         model = (; formula = analysis.formula, method...)
-        if occursin("_impute", method.name)
+        if entry.imputes
             formula, grid = Prolfqua.model_input(analysis.report, analysis.formula, contrasts;
                                                 factors = Prolfqua.relevant_factor_keys(analysis.report))
             weights = get(method, :weights, nr_children_col(analysis.report))

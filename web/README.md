@@ -52,7 +52,9 @@ VSN fits the default affine, single-stratum model with seven rounds of trimming,
 
 Open **Differential expression**, choose `lm_impute` and use the control group to define contrasts. Run a second named fit with `limma` to compare coverage, direction and significance. Fits run in the background. Reopening a workspace restores the plots, table and downloads. Save the APB ZIP to move a completed analysis to the other server. Links identify a workspace on just one server.
 
-The client reads `GET /prolfqua/api/capabilities` and `GET /prolfqua/api/methods` at startup. Both servers offer 20 methods. Julia fits the models locally and writes its own provenance record. The `plot`, `prefix` and `control` options are specific to R.
+The client reads `GET /prolfqua/api/capabilities` and `GET /prolfqua/api/methods` at startup. The default installation offers 20 models. Each workspace returns the supported `inputModes` and the IDs and default model for each input. Julia fits the models locally and writes its own provenance record. The `plot`, `prefix` and `control` options are specific to R.
+
+To add a model, register it with `Prolfqua.register_facade` in the provider's `__init__` and load the provider in the server process. The server reads `needs` to choose aggregated or nested input and `facade_schema` to validate parameters. Set `standard_contrasts = false` for models that cannot provide the result columns used by this app.
 
 ## Comparing results
 

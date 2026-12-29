@@ -250,7 +250,12 @@ register_facade("lm_impute",
                     LMImputeFacade(weights, checked_lod(lod),
                                    DETECTION_MODELS[checked_option("lod_weight", lod_weight,
                                                                    sort(collect(keys(DETECTION_MODELS))))],
-                                   checked_option("borrow_method", borrow_method, ("sigma", "vcov")),
-                                   checked_option("df_method", df_method, ("observed", "borrowed")));
+                                   checked_option("borrow_method", borrow_method, BORROW_METHODS),
+                                   checked_option("df_method", df_method, DF_METHODS));
+                label = "Linear model with imputation",
+                description = "Estimate missing groups at the detection limit and borrow variance for incomplete fits.",
+                imputes = true,
+                choices = (df_method = DF_METHODS, borrow_method = BORROW_METHODS,
+                           lod_weight = sort(collect(keys(DETECTION_MODELS)))),
                 params = (lod = nothing, borrow_method = "sigma", df_method = "observed",
                           weights = "nr_children_col(lfqdata)", lod_weight = "rescue"))

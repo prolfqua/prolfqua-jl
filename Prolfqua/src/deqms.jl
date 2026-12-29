@@ -90,5 +90,10 @@ function fit_contrasts(f::DeqmsFacade, lfq::LFQData, modelstr::AbstractString, c
 end
 
 register_facade("deqms", (lfq; weights = nr_children_col(lfq)) -> DeqmsFacade(weights, nothing);
+                label = "DEqMS",
+                description = "Moderate residual variances using the number of contributing measurements.",
                 params = (weights = "nr_children_col(lfqdata)",))
-register_facade("deqms_voom", (lfq; span = 0.5) -> DeqmsFacade(nothing, span); params = (span = 0.5,))
+register_facade("deqms_voom", (lfq; span = 0.5) -> DeqmsFacade(nothing, span);
+                label = "Weighted DEqMS",
+                description = "Combine mean-variance precision weights with count-dependent moderation.",
+                params = (span = 0.5,))

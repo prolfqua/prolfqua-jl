@@ -119,4 +119,7 @@ function fit_contrasts(::MixedFacade, lfq::LFQData, modelstr::AbstractString, co
     adjust_p_values(DataFrame(rows))
 end
 
-register_facade("lmer_nested", lfq -> MixedFacade())
+register_facade("lmer_nested", lfq -> MixedFacade();
+                label = "Linear mixed model",
+                description = "Model peptide and sample effects when estimating protein contrasts.",
+                needs = "nested")

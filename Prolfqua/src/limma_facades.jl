@@ -233,25 +233,42 @@ end
 
 register_facade("limma", (lfq; weights = nr_children_col(lfq), trend = false, robust = false) ->
                              LimmaFacade(weights, trend, robust);
+                label = "limma",
+                description = "Fit linear models across features with empirical Bayes moderation.",
                 params = (weights = "nr_children_col(lfqdata)", trend = false, robust = false))
 register_facade("limma_voom", (lfq; weights = nr_children_col(lfq), span = 0.5, trend = false, robust = false) ->
                                   LimmaVoomFacade(weights, span, trend, robust);
+                label = "limma with precision weights",
+                description = "Estimate precision weights from the mean-variance trend before fitting limma.",
                 params = (weights = "nr_children_col(lfqdata)", span = 0.5, trend = false, robust = false))
 register_facade("limma_impute",
                 (lfq; weights = nr_children_col(lfq), lod = nothing, df_method = "observed", trend = false,
                  robust = false) ->
                     LimmaImputeFacade(LimmaFacade(weights, trend, robust), checked_lod(lod),
-                                      checked_option("df_method", df_method, ("observed", "borrowed")));
+                                      checked_option("df_method", df_method, DF_METHODS));
+                label = "limma with imputation",
+                description = "Use detection-limit estimates for missing groups in a moderated limma fit.",
+                imputes = true,
+                choices = (df_method = DF_METHODS,),
                 params = (weights = "nr_children_col(lfqdata)", lod = nothing, df_method = "observed", trend = false,
                           robust = false))
 register_facade("limma_voom_impute",
                 (lfq; weights = nr_children_col(lfq), lod = nothing, df_method = "observed", span = 0.5, trend = false,
                  robust = false) ->
                     LimmaImputeFacade(LimmaVoomFacade(weights, span, trend, robust), checked_lod(lod),
-                                      checked_option("df_method", df_method, ("observed", "borrowed")));
+                                      checked_option("df_method", df_method, DF_METHODS));
+                label = "Weighted limma with imputation",
+                description = "Combine mean-variance weights with detection-limit estimates for missing groups.",
+                imputes = true,
+                choices = (df_method = DF_METHODS,),
                 params = (weights = "nr_children_col(lfqdata)", lod = nothing, df_method = "observed", span = 0.5,
                           trend = false, robust = false))
-for (name, nested) in ["limpa" => false, "limpa_nested" => true]
+for (name, nested, label, description) in [
+    ("limpa", false, "limpa", "Fit a detection probability curve to account for missing intensities."),
+    ("limpa_nested", true, "limpa from peptides",
+     "Use peptide detection probabilities to estimate protein abundances and contrasts."),
+]
     register_facade(name, (lfq; span = nothing, trend = false, robust = false) -> LimpaFacade(nested, span, trend, robust);
+                    label, description, needs = nested ? "nested" : "aggregated",
                     params = (span = nothing, trend = false, robust = false))
 end

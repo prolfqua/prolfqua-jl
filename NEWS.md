@@ -2,6 +2,8 @@
 
 ## prolfquapb 0.1.0
 
+- The web app now discovers report inputs, compatible models, default choices and typed settings from the server. Use `lookup_facade` and `facade_schema` to inspect a registered model in Julia.
+
 - The web app discovers normalization choices from the loaded Prolfqua methods and displays labels from the normalization catalogue.
 
 - The web app now offers TIC, median scaling, PQN, RLR, RlrMA and LoessF for normalization previews and differential expression. VSN remains the default.
