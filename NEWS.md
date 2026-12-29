@@ -19,6 +19,8 @@
 
 ## Prolfqua.jl 0.1.0
 
+- Loading the standalone ProlfquaNormalization package adds six methods to `transform_lfqdata` and `list_normalization_methods()`. TIC, median and PQN take raw intensities. RLR, RlrMA and LoessF work on log2 intensities.
+
 - Added twelve methods for peptide counts, detection, robust and rank regression, peptide contrasts and mixed effects. All 20 R model names are available. The [comparison notes](web/README.md#comparing-results) describe numerical differences.
 
 - `transform_lfqdata` now supports `vsn` on raw intensities and `robscale_lowcv` using the least variable half of complete features.

@@ -44,7 +44,7 @@ include("mixed.jl")
 export AnalysisConfiguration, LFQData
 export response, hierarchy_keys, relevant_hierarchy_keys, factor_keys, sample_name, file_name, nr_children_col
 export data_long, is_transformed, settings
-export transform_lfqdata, aggregate_lfqdata
+export transform_lfqdata, list_normalization_methods, aggregate_lfqdata
 export squeeze_var, adjust_p_values
 export build_contrast_analysis, get_contrasts, get_missing, register_facade, list_facades
 

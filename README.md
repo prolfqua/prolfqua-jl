@@ -86,6 +86,25 @@ top_table(fit; coef = "treated")
 plot_dpc(curve)
 ```
 
+## Optional normalization
+
+Install [ProlfquaNormalization.jl](https://github.com/prolfqua/ProlfquaNormalization.jl) in the same Julia environment as Prolfqua. It only depends on Statistics. Each column is a sample. Use `NaN` or `missing` for absent observations.
+
+```julia
+using Pkg
+Pkg.add(url = "https://github.com/prolfqua/ProlfquaNormalization.jl.git")
+using ProlfquaNormalization
+raw = [1 2 1; 2 4 2; 3 6 15]
+normalization_factors(raw, "pqn")
+normalize_pqn(raw)
+
+using Prolfqua
+list_normalization_methods()
+normalized = transform_lfqdata(lfq; method = "pqn")
+```
+
+The standalone `normalize_tic`, `normalize_median` and `normalize_pqn` use raw intensities. The standalone `normalize_rlr`, `normalize_rlrma` and `normalize_loessf` use log2 intensities. Each returns the input scale. The LFQData interface treats raw zeros as non-detections and returns a log2 response for all six methods.
+
 ## Read an APB result
 
 From this repository, run `julia --project=prolfquapb -e 'using Pkg; Pkg.instantiate()'`, then start `julia --project=prolfquapb`. The project uses the local Prolfqua package and a pinned revision of ApbCatalog.jl.
@@ -110,7 +129,8 @@ The table contains one row per run and feature, with runs varying fastest. `sett
 
 ## Tests
 
-- `make test` runs both packages' tests against R reference outputs and runs Aqua.
+- `make test` runs the package tests against R reference outputs and runs Aqua.
+- `make test-normalization` checks the LFQData extension in both load orders against a pinned commit of [ProlfquaNormalization.jl](https://github.com/prolfqua/ProlfquaNormalization.jl). The standalone matrix tests and R reference fixtures live in that repository.
 - `make test-apb` runs only the APB reader tests. `make fixtures-apb` regenerates their reference data with the installed R packages prolfquapb, apbCatalogR and prolfqua.
 - `make jet` checks both packages with JET.
 - `make test-extensions`: plots and parquet files

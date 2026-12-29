@@ -75,12 +75,25 @@ function lowcv_reference(lfq::LFQData)
     LFQData(lfq.data[in.(grid.row, Ref(keep)), :], lfq.config)
 end
 
+const BUILTIN_NORMALIZATIONS = ("robscale", "robscale_lowcv", "vsn", "log2", "none")
+
+normalization_extension() = Base.get_extension(@__MODULE__, :ProlfquaNormalizationExt)
+
+"Names accepted by transform_lfqdata, including the methods from ProlfquaNormalization when loaded."
+function list_normalization_methods()
+    ext = normalization_extension()
+    names = collect(BUILTIN_NORMALIZATIONS)
+    isnothing(ext) || union!(names, string.(keys(ext.normalization_methods())))
+    names
+end
+
 """
     transform_lfqdata(lfq; method = "robscale")
 
 Transform the response using `"vsn"` (variance stabilization of raw intensities), `"robscale"` (robust scaling on
 log2 values), `"robscale_lowcv"` (scaling from the least variable half of complete features), `"log2"` or
-`"none"` (log2 unless transformed). Returns a new LFQData whose response is the transformed column.
+`"none"` (log2 unless transformed). Loading ProlfquaNormalization adds the names returned by
+`list_normalization_methods()`. Returns a new LFQData whose response is the transformed column.
 """
 function transform_lfqdata(lfq::LFQData; method::String = "robscale")
     method == "robscale" && return robscale(log2_unless_transformed(lfq))
@@ -96,5 +109,9 @@ function transform_lfqdata(lfq::LFQData; method::String = "robscale")
         return copy(lfq)
     end
     method == "none" && return log2_unless_transformed(lfq)
+    ext = normalization_extension()
+    if !isnothing(ext) && method in list_normalization_methods()
+        return ext.transform_matrix(lfq, method)
+    end
     throw(ArgumentError("transform_lfqdata: unknown method \"$method\""))
 end

@@ -1,11 +1,16 @@
-.PHONY: test test-apb test-extensions jet fixtures fixtures-apb web-deps web test-web compare-web
+.PHONY: test test-apb test-normalization test-extensions jet fixtures fixtures-apb web-deps web test-web compare-web
 
 # Julia parity tests of Prolfqua.jl against R prolfqua
-test: test-apb
+test: test-apb test-normalization
 	cd Prolfqua && julia --project=. -e 'using Pkg; Pkg.test()'
 
 test-apb:
 	cd prolfquapb && julia --project=. -e 'using Pkg; Pkg.test()'
+
+test-normalization:
+	cd Prolfqua/test/normalization && julia --project=. -e 'using Pkg; Pkg.instantiate()'
+	cd Prolfqua/test/normalization && julia --project=. run.jl core-first
+	cd Prolfqua/test/normalization && julia --project=. run.jl extension-first
 
 # plots (CairoMakie) and parquet files (DuckDB) in a throwaway environment; PROLFQUA_PLOTS=<folder> keeps the plots
 test-extensions:
