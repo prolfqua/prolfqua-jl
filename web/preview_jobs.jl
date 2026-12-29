@@ -1,4 +1,10 @@
-const NORMALIZATIONS = ("vsn", "robscale", "robscale_lowcv", "log2", "tic", "median", "pqn", "rlr", "rlrma", "loessf")
+# "none" and "log2" have the same effect on raw APB inputs. The first entry is the web default.
+const NORMALIZATIONS = sort(filter(!=("none"), list_normalization_methods()); by = name -> name != "vsn")
+const NORMALIZATION_LABELS = merge(
+    Dict(string(name) => entry.label for (name, entry) in pairs(ProlfquaNormalization.normalization_methods())),
+    Dict("vsn" => "VSN", "robscale" => "Robust scaling", "robscale_lowcv" => "Robust scaling · low CV",
+         "log2" => "Log₂ only"),
+)
 
 # One immutable request per workspace. Only the most recent preview is kept,
 # outside the APB directory and the list of fitted analyses.

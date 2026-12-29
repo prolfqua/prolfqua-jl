@@ -7,7 +7,7 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
 Prolfqua = {path = "../.."}
-ProlfquaNormalization = {url = "https://github.com/prolfqua/ProlfquaNormalization.jl.git", rev = "88219de25641c5890a260f25f590fc04b24b72fe"}
+ProlfquaNormalization = {url = "https://github.com/prolfqua/ProlfquaNormalization.jl.git", rev = "3d64a23311ee5cbdd77b6660f131e212bd1ae572"}
 
 [compat]
 CSV = "1.3"

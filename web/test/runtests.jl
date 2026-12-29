@@ -192,6 +192,12 @@ end
             end
             caps = JSON.parse(request("GET", "$api/capabilities"))
             @test caps.apiVersion == 1 && caps.backend == "julia"
+            @test first(caps.normalizations) == "vsn"
+            @test issetequal(caps.normalizations, setdiff(list_normalization_methods(), ["none"]))
+            for (name, entry) in pairs(BenchmarkServer.ProlfquaNormalization.normalization_methods())
+                @test string(name) in caps.normalizations
+                @test caps.normalizationLabels[string(name)] == entry.label
+            end
             @test caps.features.normalization && caps.features.dea && caps.features.upload && caps.features.export
             request("GET", "$base/assets/missing.js", 404)
             request("GET", "$api/workspaces/invalid", 404)

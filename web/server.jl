@@ -73,7 +73,8 @@ function routes(store::AbstractString)
         send_file(joinpath(DIST, "assets", file))
     end)
     capabilities = (apiVersion = 1, backend = "julia", version = string(Base.pkgversion(prolfquapb)),
-                    normalizations = NORMALIZATIONS, annotationFormats = ANNOTATION_FORMATS,
+                    normalizations = NORMALIZATIONS, normalizationLabels = NORMALIZATION_LABELS,
+                    annotationFormats = ANNOTATION_FORMATS,
                     features = (annotation = true, normalization = true, dea = true, var"export" = true, upload = true))
     route("GET", API * "/capabilities", req -> reply(capabilities))
     route("GET", API * "/examples", req -> reply(index))

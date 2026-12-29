@@ -28,7 +28,6 @@ for (entry in jsonlite::read_json(file.path(examples, "index.json"))) {
 
 source(file.path(web, "server", "normalization.R"))
 source(file.path(web, "server", "validation.R"))
-library(prolfquanormalization)
 for (id in c("CPTAC_MaxQuant", "QExactive_MaxQuant")) {
   folder <- file.path(examples, id)
   rows <- jsonlite::read_json(file.path(folder, "annotation.json"), simplifyVector = TRUE)

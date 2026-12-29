@@ -16,7 +16,7 @@ end
     data.abundance[1:2] .= [0, 1]
     config = AnalysisConfiguration(file_name = "sample", hierarchy = ["protein_Id"])
     raw = LFQData(data, config)
-    @test list_normalization_methods() == [builtin_names; "tic"; "median"; "pqn"; "rlr"; "rlrma"; "loessf"]
+    @test list_normalization_methods() == union(builtin_names, string.(keys(normalization_methods())))
     @test isequal(data_long(transform_lfqdata(raw)), data_long(transform_lfqdata(raw; method = "robscale")))
     @test_throws ArgumentError transform_lfqdata(raw; method = "bogus")
     grid = Prolfqua.CellGrid(raw, String[])

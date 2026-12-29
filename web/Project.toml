@@ -20,7 +20,7 @@ prolfquapb = "1e84d435-ba5e-408e-8066-93612840396a"
 [sources]
 ApbCatalog = {rev = "15eeb4ef2775e50b3c956eba8e1f5464005349ae", url = "https://github.com/anndata-omics-bridge/ApbCatalog.jl.git"}
 Prolfqua = {path = "../Prolfqua"}
-ProlfquaNormalization = {url = "https://github.com/prolfqua/ProlfquaNormalization.jl.git", rev = "88219de25641c5890a260f25f590fc04b24b72fe"}
+ProlfquaNormalization = {url = "https://github.com/prolfqua/ProlfquaNormalization.jl.git", rev = "3d64a23311ee5cbdd77b6660f131e212bd1ae572"}
 prolfquapb = {path = "../prolfquapb"}
 
 [compat]
