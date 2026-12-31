@@ -1,4 +1,4 @@
-.PHONY: test test-apb test-normalization test-extensions jet fixtures fixtures-apb web-deps web test-web compare-web
+.PHONY: test test-apb test-normalization test-extensions jet fixtures fixtures-apb web-deps web test-web test-web-ci compare-web
 
 # Julia parity tests of Prolfqua.jl against R prolfqua
 test: test-apb test-normalization
@@ -45,6 +45,10 @@ web: web-deps
 
 test-web: web-deps
 	julia --threads=2 --project=web web/test/runtests.jl
+
+# Without the staged benchmarks: needs an examples/index.json holding [] and the client in PROLFQUAPB_UI.
+test-web-ci: web-deps
+	julia --threads=2 --project=web web/test/runtests.jl no-benchmarks
 
 compare-web: web-deps
 	julia --threads=2 --project=web web/test/runtests.jl compare

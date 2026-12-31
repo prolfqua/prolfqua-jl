@@ -26,7 +26,7 @@ PORT=8771 Rscript --vanilla server.R "$(mktemp -d)"
 
 ## GitHub container builds
 
-The [Docker workflow](../.github/workflows/docker.yml) runs `make test`, then builds and checks the Linux ARM64 and AMD64 containers on native runners. Pull requests only run the checks. A push to `main`, a `v*` tag or a manual run publishes the tested images to GHCR. The combined image has the tag `sha-<full commit>`. A version tag also publishes that version.
+The [Docker workflow](../.github/workflows/docker.yml) runs `make test`, `make test-web-ci`, `make test-extensions` and `make jet`, then builds and checks the Linux ARM64 and AMD64 containers on native runners. Pull requests only run the checks. A push to `main`, a `v*` tag or a manual run publishes the tested images to GHCR. The combined image has the tag `sha-<full commit>`. A version tag also publishes that version.
 
 For deployment, copy the combined digest from the workflow summary and pin the image as `ghcr.io/prolfqua/prolfquapb-jl@sha256:<digest>`. Verify the image's `org.opencontainers.image.revision` label against the commit. The workflow never connects to the deployment host.
 
@@ -66,7 +66,7 @@ The test also compares the twelve additional methods on the first 150 Q Exactive
 
 ## Verify
 
-From the parent directory, run `make -C prolfqua-jl test-web` for the Julia HTTP tests and the small [R reference fixture](test/reference/fixtures/). These tests use an ephemeral port and temporary workspaces. To regenerate the fixture, run `Rscript --vanilla test/reference/generate_r_fixtures.R` from this directory.
+From the parent directory, run `make -C prolfqua-jl test-web` for the Julia HTTP tests and the small [R reference fixture](test/reference/fixtures/). `make test-web-ci` runs the part that needs no staged benchmarks. These tests use an ephemeral port and temporary workspaces. To regenerate the fixture, run `Rscript --vanilla test/reference/generate_r_fixtures.R` from this directory.
 
 Run `make -C prolfqua-jl compare-web` to compare group missingness for all 12 benchmarks, four CPTAC previews and a Q Exactive null-split check against [R calculations](test/reference/benchmarks.R). This needs an up-to-date installation of the sibling R package (`make -C prolfquapb install`) and the R app dependencies including vsn.
 

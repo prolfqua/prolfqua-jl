@@ -21,8 +21,29 @@ jobs:
           version: '1.13.5'
       - run: make test
 
+  checks:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [test-web-ci, test-extensions, jet]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.13.5'
+      - name: Unpack the bundled client and create an empty benchmark index
+        if: matrix.target == 'test-web-ci'
+        run: |
+          mkdir -p "$RUNNER_TEMP/ui" ../prolfquapb/web/examples
+          tar -xzf web/ui/prolfquapb-web-*.tgz -C "$RUNNER_TEMP/ui"
+          echo '[]' > ../prolfquapb/web/examples/index.json
+          echo "PROLFQUAPB_UI=$RUNNER_TEMP/ui/package/dist" >> "$GITHUB_ENV"
+      - run: make ${{ matrix.target }}
+
   image:
-    needs: test
+    needs: [test, checks]
     name: Build and test ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     strategy:
