@@ -62,7 +62,7 @@ Run `make -C prolfqua-jl compare-analysis` with the R packages for the reference
 
 With VSN, median polish and `lm_impute`, Q Exactive has 6,361 rows and 622 hits. IonStar has 19,169 rows and 1,435 hits. Both servers make the same significance calls. IonStar FDR values differed by up to 5.52 × 10⁻⁸, falling to about 3 × 10⁻¹² with identical normalized inputs.
 
-The test also compares the twelve additional methods on the first 150 Q Exactive proteins. Mixed models can give different variance components, degrees of freedom and FDR values, especially for sparse proteins. The detection models can report an undefined test in one implementation and a p-value near one in the other when detection is constant. The [core tests](../Prolfqua/test/test_facades.jl) check model outputs on smaller R fixtures with separate tolerances for the optimizers.
+The test also compares the twelve additional methods on the first 150 Q Exactive proteins. Mixed models can give different variance components, degrees of freedom and FDR values, especially for sparse proteins. The [core tests](../Prolfqua/test/test_facades.jl) check model outputs on smaller R fixtures with separate tolerances for the optimizers.
 
 ## Verify
 

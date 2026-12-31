@@ -78,11 +78,7 @@ function detection_counts(lfq, modelstr, contrasts, prior; nested)
     sample = SampleDesign(design, X, collect(1:n))
     fitted = FittedFeatures(unique(grid.keys[!, keys]), predictors(formula), fits, fill(sample, length(groups)))
     tests = wald_contrasts(fitted, contrasts; keep_zero = true)
-    informative_rows = repeat(informative; inner = length(contrasts))
-    # With partial detection, R leaves a zero-dispersion test undefined. Counting it as
-    # p = 1 would add a component to Fisher's test and change the combined p-value.
-    tests[informative_rows .& iszero.(tests.sigma), "variance.unscaled"] .= NaN
-    tests, informative_rows
+    tests, repeat(informative; inner = length(contrasts))
 end
 
 function fit_contrasts(f::BinomialFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
@@ -100,6 +96,8 @@ function fit_contrasts(::FirthFacade, lfq::LFQData, modelstr::AbstractString, co
     adjust_p_values(tests)
 end
 
+estimated(::HurdleFacade, table::DataFrame) = trues(nrow(table))
+
 function fit_contrasts(::HurdleFacade, lfq::LFQData, modelstr::AbstractString, contrasts::Vector{Pair{String,String}})
     tests, informative = detection_counts(lfq, modelstr, contrasts, nothing; nested = true)
     counts = moderate_contrasts(tests; binomial_bound = true)
@@ -110,7 +108,11 @@ function fit_contrasts(::HurdleFacade, lfq::LFQData, modelstr::AbstractString, c
     fit = build_contrast_analysis(aggregate_lfqdata(lfq), modelstr, contrasts; method = "lm_impute")
     intensity = select(fit.contrast_table, Not("model_name"))
     rename!(intensity, "p.value" => "p.value.intensity", "FDR" => "FDR.intensity")
-    table = leftjoin(intensity, detection; on = keys, validate = (true, true), order = :left)
+    # A protein without an intensity estimate keeps its detection test.
+    table = outerjoin(intensity, detection; on = keys, validate = (true, true), order = :left)
+    for column in names(table, Union{Missing,Float64})
+        table[!, column] = to_nan.(table[!, column])
+    end
     # Fisher's combined test excludes detection when all children were observed in every sample.
     ip = table[!, "p.value.intensity"]
     dp = ifelse.(table.informative, table[!, "p.value.detection"], NaN)

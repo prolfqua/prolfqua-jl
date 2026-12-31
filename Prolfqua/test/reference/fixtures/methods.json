@@ -1300,6 +1300,35 @@
     }
   },
   {
+    "case": "patterns",
+    "run": "binomial_nested",
+    "method": {
+      "name": "binomial_nested"
+    }
+  },
+  {
+    "case": "patterns",
+    "run": "binomial_nested_unbounded",
+    "method": {
+      "name": "binomial_nested",
+      "binomial_bound": false
+    }
+  },
+  {
+    "case": "patterns",
+    "run": "binomial_firth_nested",
+    "method": {
+      "name": "binomial_firth_nested"
+    }
+  },
+  {
+    "case": "patterns",
+    "run": "hurdle_nested",
+    "method": {
+      "name": "hurdle_nested"
+    }
+  },
+  {
     "case": "peptide",
     "run": "rlm",
     "method": {

@@ -156,11 +156,14 @@ function build_contrast_analysis(lfqdata::LFQData, modelstr::AbstractString, con
     facade = entry.constructor(lfqdata; params...)
     entry.needs_log && assert_log_scale(lfqdata)
     table = fit_contrasts(facade, lfqdata, modelstr, contrast_pairs)
-    table = table[.!isnan.(table.estimate), :]
+    table = table[estimated(facade, table), :]
     insertcols!(table, 1, "model_name" => fill(name, nrow(table)))
     select!(table, "model_name", "estimate_type", Not(["model_name", "estimate_type"]))
     ContrastAnalysis(name, facade, lfqdata, String(modelstr), contrast_pairs, table)
 end
+
+"The rows of the contrast table to keep: those with an estimate."
+estimated(::AbstractFacade, table::DataFrame) = .!isnan.(table.estimate)
 
 "Contrast table of an analysis; missing values as `missing`."
 get_contrasts(a::ContrastAnalysis) = mapcols(c -> eltype(c) <: AbstractFloat ? to_missing.(c) : c, a.contrast_table)

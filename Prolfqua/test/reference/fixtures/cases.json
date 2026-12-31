@@ -562,5 +562,24 @@
       "B_vs_A": "group_B - group_A"
     },
     "input": "limpa_proteins"
+  },
+  "patterns": {
+    "config": {
+      "file_name": "sample",
+      "sample_name": "sampleName",
+      "factors": "group_",
+      "factor_depth": 1,
+      "hierarchy": ["protein_Id", "peptide_Id"],
+      "hierarchy_depth": 1,
+      "work_intensity": "transformedIntensity",
+      "nr_children": "nr_children",
+      "is_response_transformed": true
+    },
+    "modelstr": "~ group_",
+    "contrasts": {
+      "A_vs_Ctrl": "group_A - group_Ctrl",
+      "B_vs_A": "group_B - group_A"
+    },
+    "input": "patterns_input"
   }
 }

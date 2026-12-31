@@ -334,33 +334,33 @@ nested_methods <- c("binomial_nested", "binomial_firth_nested", "hurdle_nested",
 protein_methods <- c("rlm", "deqms", "deqms_voom", "firth", "rfit", "rfit_impute")
 run_methods("peptide", peptide_input, "~ group_", peptide_contrasts, as.list(setNames(nested_methods, nested_methods)))
 
-# Keep the original prolfqua results above. For a perfect fit the wrapper rescales a zero
-# standard error by a zero dispersion. Evaluate the unit variance floor directly in R.
-bounded_detection <- function(strategy) {
-  name <- strategy$model_name
-  tab <- read.csv(file.path(out, paste0("peptide_", name, "_contrasts.csv")))
-  counts <- prolfqua:::.summarize_detection_counts(prolfqua:::.prepare_detection_lfqdata(peptide_input))
-  for (id in unique(tab$protein_Id[is.na(tab$std.error)])) {
-    rows <- tab$protein_Id == id
-    dat <- counts[counts$protein_Id == id, ]
-    stopifnot(all(dat$undetected == 0), all(tab$std.error.unmoderated[rows] == 0), all(tab$sigma[rows] == 1))
-    fit <- strategy$model_fun(dat)
-    # The fixture has A as reference. Its contrasts are A - Ctrl and B - A.
-    se <- sqrt(diag(vcov(fit, dispersion = 1)))
-    errors <- c(A_vs_Ctrl = unname(se["group_Ctrl"]), B_vs_A = unname(se["group_B"]))
-    tab$std.error[rows] <- errors[tab$contrast[rows]]
-    tab$statistic[rows] <- tab$estimate[rows] / tab$std.error[rows]
-    tab$p.value[rows] <- 2 * pnorm(-abs(tab$statistic[rows]))
-    tab$conf.low[rows] <- tab$estimate[rows] - qnorm(0.975) * tab$std.error[rows]
-    tab$conf.high[rows] <- tab$estimate[rows] + qnorm(0.975) * tab$std.error[rows]
-  }
-  tab$FDR <- ave(tab$p.value, tab$contrast, FUN = function(p) p.adjust(p, "BH"))
-  tab[c("model_name", "protein_Id", "contrast", "std.error", "statistic", "conf.low", "conf.high", "p.value", "FDR")]
+# The same number of detected peptides in every sample of a group: the detection fit has zero dispersion. Detected
+# peptides in Ctrl, A and B, of 8, 8, 10, 7 and 4. The last protein has no intensity, so the hurdle model tests detection
+# alone.
+patterns <- as.data.frame(peptide_input$data_long())
+detected <- list("a5xIDM~6585" = c(7, 2, 2), "f6Dm6i~7194" = c(5, 5, 5), "Q5kLek~4490" = c(9, 9, 3),
+                 "5aOecv~1008" = c(7, 7, 7), "M5IIMs~0218" = c(0, 0, 0))
+for (id in names(detected)) {
+  of_protein <- patterns$protein_Id == id
+  stopifnot(any(of_protein))
+  rank <- match(patterns$peptide_Id, unique(patterns$peptide_Id[of_protein]))
+  number <- detected[[id]][match(patterns$group_, c("Ctrl", "A", "B"))]
+  value <- patterns[[peptide_input$response()]]
+  filled <- of_protein & is.na(value)
+  value[filled] <- mean(value[of_protein], na.rm = TRUE) + rank[filled] / 10
+  value[of_protein & rank > number] <- NA
+  patterns[[peptide_input$response()]] <- value
 }
-write_fixture(rbind(
-  bounded_detection(prolfqua:::strategy_binomial("~ group_")),
-  bounded_detection(prolfqua:::strategy_binomial_firth("~ group_"))
-), "peptide_detection_bounded")
+write_fixture(patterns, "patterns_input")
+patterns_config <- config_json(peptide_input$get_config())
+patterns_config$work_intensity <- peptide_input$response()
+cases$patterns <- list(config = patterns_config, modelstr = "~ group_", contrasts = as.list(peptide_contrasts), input = "patterns_input")
+run_methods("patterns", peptide_input$with_data(patterns), "~ group_", peptide_contrasts, list(
+  binomial_nested = "binomial_nested",
+  binomial_nested_unbounded = list(name = "binomial_nested", binomial_bound = FALSE),
+  binomial_firth_nested = "binomial_firth_nested",
+  hurdle_nested = "hurdle_nested"
+))
 
 run_methods("peptide", peptide_input$get_aggregator("medpolish")$aggregate(), "~ group_", peptide_contrasts,
             as.list(setNames(protein_methods, protein_methods)))

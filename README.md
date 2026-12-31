@@ -36,7 +36,7 @@ The Julia tests compare these features against [R reference outputs](Prolfqua/te
   - `dpc`, `dpc_quant`, `dpc_de`
   - plots with Makie.jl loaded, `.parquet` files with DuckDB.jl loaded
 
-For fully detected proteins, the bounded binomial models can return a p-value of one where the R wrapper returns a missing value. Julia uses the fitted covariance at unit dispersion even when the residual variance is exactly zero. This can change the number of tests in the FDR adjustment. For partially detected proteins with exactly zero dispersion, the detection test stays undefined so the hurdle test uses intensity alone. The tests keep the original R results and compare the bounded estimates with a [separate R calculation](Prolfqua/test/reference/generate_r_fixtures.R) using `vcov(fit, dispersion = 1)`.
+The detection tests follow R prolfqua 1.35.3. When every sample of a group has the same number of detected peptides, the fitted dispersion can be exactly zero. The standard error then comes from the fitted covariance at dispersion one, so these proteins keep their p-value. A protein with every peptide detected in every sample has a p-value of one. `hurdle_nested` keeps proteins without an intensity estimate and tests their detection alone.
 
 ## Example
 

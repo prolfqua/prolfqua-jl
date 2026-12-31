@@ -60,14 +60,7 @@ function check_model_families(normalized, contrasts, dir)
         @test significant(a) == significant(b)
         for key in ("estimate", "p.value", "FDR")
             x, y = a[!, key], b[!, key]
-            different = ismissing.(x) .!= ismissing.(y)
-            if startswith(method, "binomial") && key != "estimate"
-                # With constant detection the last GLM step can have zero dispersion in one solver only.
-                @test all(abs.(a.estimate[different]) .< 1e-10)
-                @test all(coalesce.(x[different], y[different]) .> 1 - 1e-10)
-            else
-                @test !any(different)
-            end
+            @test ismissing.(x) == ismissing.(y)
             delta = maximum(abs, skipmissing(x .- y))
             tolerance = method == "lmer_nested" ? 0.05 : method == "firth" ? 1e-6 : 1e-8
             @test delta < tolerance

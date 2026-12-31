@@ -154,10 +154,12 @@ function moderate_contrasts(result::DataFrame; confint::Float64 = 0.95, binomial
             isinf(df_prior) && (df_prior = mean(filter(!isnan, df)) * count(!isnan, sigma) / 10)
         end
         df_total = df .+ df_prior
-        se = if binomial_bound
+        if binomial_bound
             bounded = var_post .< 1
             df_total[bounded] .= Inf
             var_post[bounded] .= 1
+        end
+        se = if "variance.unscaled" in names(g)
             # The detection GLM can fit perfectly. Recovering this variance as se²/sigma² would give 0/0.
             sqrt.(g[!, "variance.unscaled"] .* var_post)
         else

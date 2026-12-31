@@ -14,7 +14,8 @@
 - Select a volcano point to locate its row or select a row to highlight its point. Table filters update the volcano.
 - The normalization heatmap shows up to 500 features ranked by raw CV. It clusters the normalized rows and samples, with a sample dendrogram and group colors above the matrix.
 - The bundled web app keeps displaying plots and result tables in open tabs after a server update replaces the previous web files.
-- Keep bounded binomial tests defined for fully detected proteins at zero dispersion. These proteins can now have a p-value of one where the R wrapper reports a missing value. This can change the number of tests used for FDR adjustment.
+- `binomial_nested` and `binomial_firth_nested` test every protein whose samples have the same number of detected peptides within each group, as in R prolfqua 1.35.3. A protein with every peptide detected in every sample has p-value 1. A constant difference between the groups gets its p-value and enters the combined test of `hurdle_nested`.
+- `hurdle_nested` keeps proteins without an intensity estimate, as in R. Their result has the detection test only and no fold change.
 - Stabilize confidence intervals and p-values for nested mixed models when the residual variance is close to zero.
 - Run the Julia server and shared TypeScript client in a Linux container on ARM64 or AMD64. Local Julia sessions still listen on loopback by default.
 - Run differential expression in the shared prolfquapb-web client. Name, reopen, compare and delete analyses, inspect volcano plots and tables, and download contrast Parquet files, workbooks, exploreDE H5AD files and analysis settings.
