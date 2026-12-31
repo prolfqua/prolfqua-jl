@@ -46,9 +46,9 @@ web: web-deps
 test-web: web-deps
 	julia --threads=2 --project=web web/test/runtests.jl
 
-# Without the staged benchmarks: needs an examples/index.json holding [] and the client in PROLFQUAPB_UI.
+# With only the two staged benchmarks that CI downloads from Zenodo, instead of all 12.
 test-web-ci: web-deps
-	julia --threads=2 --project=web web/test/runtests.jl no-benchmarks
+	julia --threads=2 --project=web web/test/runtests.jl two-benchmarks
 
 compare-web: web-deps
 	julia --threads=2 --project=web web/test/runtests.jl compare

@@ -237,17 +237,15 @@ end
             @test Set(m.name for m in methods) == Set(id for id in keys(list_facades())
                                                        if lookup_facade(id).standard_contrasts)
             examples = JSON.parse(request("GET", "$api/examples"))
-            # `no-benchmarks` runs the checks that need no staged benchmark data, for CI.
-            @test length(examples) == ("no-benchmarks" in ARGS ? 0 : 12)
+            # CI stages only QExactive_MaxQuant and CPTAC_MaxQuant, which also cover normalization and restart.
+            @test length(examples) == ("two-benchmarks" in ARGS ? 2 : 12)
             @testset "$(example.id)" for example in examples
                 benchmark(api, store, example, reference)
             end
             @test isempty(readdir(store))
         end
-        if !("no-benchmarks" in ARGS)
-            @testset "Restart and expiry" begin
-                restart_and_expiry(store)
-            end
+        @testset "Restart and expiry" begin
+            restart_and_expiry(store)
         end
     end
 end

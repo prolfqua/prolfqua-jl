@@ -24,6 +24,8 @@ jobs:
   checks:
     name: ${{ matrix.target }}
     runs-on: ubuntu-24.04
+    env:
+      EXAMPLES_URL: https://zenodo.org/records/25838926/files
     strategy:
       fail-fast: false
       matrix:
@@ -33,12 +35,25 @@ jobs:
       - uses: julia-actions/setup-julia@v2
         with:
           version: '1.13.5'
-      - name: Unpack the bundled client and create an empty benchmark index
+      - name: Restore the benchmark archives
+        if: matrix.target == 'test-web-ci'
+        uses: actions/cache@v6
+        with:
+          path: benchmarks
+          key: web-benchmarks-${{ hashFiles('web/test/benchmarks.sha256') }}
+      - name: Unpack the bundled client and the two benchmarks
         if: matrix.target == 'test-web-ci'
         run: |
-          mkdir -p "$RUNNER_TEMP/ui" ../prolfquapb/web/examples
+          examples=../prolfquapb/web/examples
+          mkdir -p benchmarks "$RUNNER_TEMP/ui" "$examples"
+          while read -r _ file; do
+            test -f "benchmarks/$file" ||
+              curl -fsSL --retry 5 --retry-delay 30 "$EXAMPLES_URL/$file?download=1" -o "benchmarks/$file"
+          done < web/test/benchmarks.sha256
+          (cd benchmarks && sha256sum --check ../web/test/benchmarks.sha256)
+          for file in benchmarks/*.tar.gz; do tar -xzf "$file" -C "$examples"; done
+          jq -s . "$examples"/*/example.json > "$examples/index.json"
           tar -xzf web/ui/prolfquapb-web-*.tgz -C "$RUNNER_TEMP/ui"
-          echo '[]' > ../prolfquapb/web/examples/index.json
           echo "PROLFQUAPB_UI=$RUNNER_TEMP/ui/package/dist" >> "$GITHUB_ENV"
       - run: make ${{ matrix.target }}
 

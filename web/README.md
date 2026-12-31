@@ -66,7 +66,7 @@ The test also compares the twelve additional methods on the first 150 Q Exactive
 
 ## Verify
 
-From the parent directory, run `make -C prolfqua-jl test-web` for the Julia HTTP tests and the small [R reference fixture](test/reference/fixtures/). `make test-web-ci` runs the part that needs no staged benchmarks. These tests use an ephemeral port and temporary workspaces. To regenerate the fixture, run `Rscript --vanilla test/reference/generate_r_fixtures.R` from this directory.
+From the parent directory, run `make -C prolfqua-jl test-web` for the Julia HTTP tests and the small [R reference fixture](test/reference/fixtures/). `make test-web-ci` runs them on the two benchmarks that CI downloads from [Zenodo](https://doi.org/10.5281/zenodo.25838926), Q Exactive and CPTAC study 6. These tests use an ephemeral port and temporary workspaces. To regenerate the fixture, run `Rscript --vanilla test/reference/generate_r_fixtures.R` from this directory.
 
 Run `make -C prolfqua-jl compare-web` to compare group missingness for all 12 benchmarks, four CPTAC previews and a Q Exactive null-split check against [R calculations](test/reference/benchmarks.R). This needs an up-to-date installation of the sibling R package (`make -C prolfquapb install`) and the R app dependencies including vsn.
 
